@@ -223,7 +223,7 @@ passwords existed.
     Mastery view & View unlocked; graph returns nodes and edges for the section; table rows carry subject; the learner's progress summary reports the diagnosed section & The visualisation contract holds (FR10) \\
     Practice & Topic practice serves and accepts questions & Post-diagnostic flow works (FR8) \\
     Spillover & Fires on repeated wrong answers, reporting its triggering rule (rule A, repeated missing prerequisite) & The prerequisite-detection policy triggers on the intended evidence (FR9) \\
-    Authentication and access (24 checks, over HTTP) & Sign-up issues a token and stores only a salted scrypt hash; duplicate (409), short-password (400) and administrator-named (403) sign-ups refused; wrong or unknown credentials refused (401); accounts without a password refused (403); forged and expired tokens refused (401); learner routes require a token and refuse another learner's data and sessions (403); administrator routes refuse learners and a bare username header; repeated failures throttled (429) & Passwords, tokens, ownership guards and administrator gating hold (FR1, NFR8) \\
+    \hspace{0pt}Authen\-ti\-cation and access (24 checks, over HTTP) & Sign-up issues a token and stores only a salted scrypt hash; duplicate (409), short-password (400) and administrator-named (403) sign-ups refused; wrong or unknown credentials refused (401); accounts without a password refused (403); forged and expired tokens refused (401); learner routes require a token and refuse another learner's data and sessions (403); administrator routes refuse learners and a bare username header; repeated failures throttled (429) & Passwords, tokens, ownership guards and administrator gating hold (FR1, NFR8) \\
 \end{longtable}
 \endgroup
 
