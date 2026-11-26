@@ -48,8 +48,8 @@
     FR12 & Questions render Bangla text with embedded \LaTeX{} mathematics correctly. & O6, O7 \\
     FR13 & The question bank is generated from the source corpus and aligned to skill, Bloom level and topic. & O6 \\
     FR14 & The interface is available in English and Bangla. & O7 \\
-    FR15 & An administrator can curate the skill graph: add, edit and delete skills and prerequisite edges, with every edit checked for cycles. & O1 \\
-    FR16 & An administrator can view cohort-level mastery statistics and export all per-skill performance data as CSV or JSON. & O7 \\
+    FR15 & An administrator can curate the skill graph: add, edit and delete skills and prerequisite edges, with every edit checked for cycles. Edits apply to the ontology source and reach learners when the catalogue is next compiled. & O1 \\
+    FR16 & An administrator can view cohort-level mastery statistics and export every learner's current per-skill mastery as CSV or JSON. & O7 \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -76,7 +76,7 @@ actors who use the system.
     NFR4 & Maintainability & The ontology must be compiled from a single source of truth by a reproducible build, not hand-edited in its served form. \\
     NFR5 & Verifiability & The engine must be testable end to end without database credentials. \\
     NFR6 & Portability & The system must run on a standard developer machine with no GPU. \\
-    NFR7 & Localisation & All learner-facing content must support Bangla, including mathematics. \\
+    NFR7 & Localisation & Questions and interface text must support Bangla, including mathematics. \\
     NFR8 & Security & Secrets must never enter version control; the database service key must remain server-side. \\
     \bottomrule
   \end{tabularx}
@@ -92,8 +92,8 @@ local-model content-generation approach. \textbf{Data:} no existing learner
 response data was available, so no model parameter could be fitted empirically;
 all parameters had to be set from pedagogical priors. \textbf{Platform:} web,
 to avoid the cost of maintaining native clients. \textbf{Deployment:} a single
-process sufficient for demonstration, which is why session state is held in
-memory (\Cref{sec:deviations-session}).
+API process on a free hosting tier, sufficient for a public demonstration, which
+is why session state is held in memory (\Cref{sec:deviations-session}).
 
 \section{Regulatory Requirements and Standards}
 \label{sec:standards}
@@ -114,32 +114,39 @@ remain.
     \midrule
     Data-protection obligations for personal data of minors and young adults
     \cite{bdda2023} & The system stores per-learner performance data; many users
-    are 17--19 years old. & Data minimisation: the schema stores only a username
-    and per-skill mastery --- no email, phone, address, date of birth or payment
-    data. No third-party analytics or advertising trackers are embedded. Deletion
-    is supported at section granularity by the retake endpoint. \emph{Gap:} the
-    current prototype has no password authentication, so this minimal data is
-    not access-controlled; see \Cref{sec:deviations-auth}. \\
+    are 17--19 years old. & Data minimisation: the database stores a username, a
+    salted password hash, an account-creation time and per-skill mastery --- no
+    email, phone, address, date of birth or payment data. The browser keeps only
+    the sign-in token, the language preference and a per-device study-time tally.
+    No third-party analytics or advertising trackers are embedded. Every
+    per-learner endpoint requires that learner's signed token. Deletion is
+    supported at section granularity by the retake endpoint. \emph{Gap:} there is
+    no self-service account deletion (\Cref{sec:deviations-auth}). \\
     OWASP Top 10 \cite{owasp2021} & The system is a public-facing web
     application with a database behind it. & All database access goes through a
     parameterised client library rather than string-concatenated SQL, addressing
-    injection. The privileged service key is held server-side in an environment
-    file that is git-ignored and never shipped to the browser, addressing
-    sensitive-data exposure. \emph{Gap:} broken access control --- username-only
-    login and wide-open CORS are known violations retained deliberately for
-    demonstration scope, and are the first items in the production hardening
-    list (\Cref{sec:future}). \\
+    injection. The privileged service key is held server-side --- in a git-ignored
+    environment file locally and as a secret of the hosting service in deployment
+    --- and is never shipped to the browser, addressing sensitive-data exposure.
+    Access control: password sign-in with salted hashes, signed bearer tokens and
+    login throttling; a learner can reach only their own data and sessions; and
+    administrator rights are re-checked against a server-side allow-list on every
+    request. \emph{Gap:} CORS admits any origin unless restricted by
+    configuration; tokens cannot be revoked before they expire; and the login
+    throttle is held in the memory of one process (\Cref{sec:future}). \\
     WCAG 2.1 \cite{wcag21} & The interface is the sole delivery channel and
     excludes users if inaccessible. & Semantic HTML controls, keyboard-operable
     question options, text-based mathematics rendered as accessible markup rather
     than images, and a bilingual interface reducing language exclusion.
     \emph{Gap:} no formal audit against AA criteria was performed
     (\Cref{sec:equity}). \\
-    Copyright in source textbooks and question banks & Content is derived from
-    copyrighted printed material. & Source material is used as a private
-    retrieval corpus, is not redistributed, and is excluded from the public
-    repository's distributable artefacts; generated items are new text grounded
-    in that corpus rather than reproductions of it. \\
+    Copyright in source question banks & Content is derived from
+    copyrighted printed material. & Source material is used as a retrieval
+    corpus and is never served to learners; generated items are new text
+    grounded in that corpus rather than reproductions of it. \emph{Gap:} the
+    recognised text is held in the project repository, and excerpts were sent to
+    a hosted model under terms that let the provider reuse them
+    (\Cref{sec:ip}). \\
     IEEE/ACM codes of ethics \cite{ieee2020code,acm2018code} & The system makes
     inferences that steer a student's study time during a high-stakes year. &
     Honest reporting of the system's unvalidated components, and refusal to

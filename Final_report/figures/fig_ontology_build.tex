@@ -8,7 +8,7 @@
     \node[st] (k) at (8.2,0) {\textbf{3 Consolidation}\\retag topics, merge duplicates, split two-action skills, author foundations, backfill edges};
     \node[st] (v) at (12.3,0) {\textbf{4 Validation}\\acyclic; every topic populated; no isolated skill; no unresolved reference};
     \node[art] (src) at (12.3,-2.7) {ontology source\\\texttt{tuples.json}, \texttt{prereqs.json}\\1{,}688 skills, 1{,}743 edges};
-    \node[st, fill=seq100, draw=vizBlue] (b) at (8.2,-2.7) {\textbf{5 Compile}\\topic aliases and labels, cycle check, transitive reduction: 1{,}743 $\rightarrow$ 1{,}683 edges};
+    \node[st, fill=seq100, draw=vizBlue] (b) at (8.2,-2.7) {\textbf{5 Compile}\\display labels and course layout, cycle check, transitive reduction: 1{,}743 $\rightarrow$ 1{,}683 edges};
     \node[art] (td) at (4.1,-2.7) {served catalogue\\\texttt{tree\_data/*.json}\\183 topics, 51 sections};
     \node[st, fill=white] (use) at (0,-2.7) {loaded by the server at boot; skill and topic ids mirrored into the database};
     \draw[flow] (c) -- (x);
@@ -21,7 +21,9 @@
     \draw[flow, dashed] (v.north) -- ++(0,0.5) -| node[lbl, pos=0.25, above]{defects found: fix and re-validate} (k.north);
   \end{tikzpicture}
   \caption[How the skill graph was built]{How the skill graph was built. Stages 1--4 produced the ontology source
-    offline; stage 5 is a one-command, reproducible compile, so the served
+    offline, through agent-assisted extraction and a series of scripted
+    editorial passes; stage 5 is a single reproducible compile command, given the
+    rebuild's source directory, so the served
     catalogue is never edited by hand. Transitive reduction removes the 60 edges
     already implied by a longer path, which the conjunctive gate
     (\Cref{eq:gating}) requires.}

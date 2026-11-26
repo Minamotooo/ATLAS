@@ -10,7 +10,7 @@
     \node[store, text width=30mm] (graph) at (11.3,1.55) {skill graph $(S,E)$\\{\scriptsize acyclic, depth 9}};
     \node[store, text width=30mm] (bank) at (11.3,-1.55) {question bank\\{\scriptsize tagged with skill, Bloom, topic}};
     \draw[flowHi] (u.north) |- node[lbl, pos=0.75, above]{response $(q_t, c_t)$} (inf.west);
-    \draw[flowHi] (inf.south) -- node[lbl, right=1pt]{posterior over all $s \in S$} (sel.north);
+    \draw[flowHi] (inf.south) -- node[lbl, right=1pt]{updated mastery estimates} (sel.north);
     \draw[flowHi] (sel.west) -| node[lbl, pos=0.25, below]{next question $q_{t+1}$} (u.south);
     \draw[flow] (graph) -- (inf);
     \draw[flow] (bank) -- (sel);
@@ -18,9 +18,11 @@
       {output to the learner: a mastery map --- which skill, specifically, is missing};
   \end{tikzpicture}
   \caption[The problem as a closed inference--selection loop]{The problem as a closed loop. Each response is weak, noisy evidence
-    about one skill; the inference step turns it into a posterior over every skill
-    in the graph, and the selection step spends the next question where that
-    posterior is least certain. The two stores are the fixed inputs defined in
+    about one skill. The inference step updates that skill and propagates the
+    evidence along the graph --- ancestors are raised after a correct answer and
+    the skill's successors are re-gated. The selection step picks the untested
+    skill whose untested ancestors and descendants are most balanced, at one
+    Bloom level above its current estimate. The two stores are the fixed inputs defined in
     \Cref{sec:problem-statement}.}
   \label{fig:adaptive-loop}
 \end{figure}

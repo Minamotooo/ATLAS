@@ -21,13 +21,15 @@
     \node[font=\scriptsize, text=statusBad, anchor=north] (rej) at (8.0,-1.95) {fail: discarded};
     \draw[flow] (v.south) -- (rej.north);
     \node[note, text width=140mm, anchor=north] at (6.1,-2.55)
-      {18 pooled API keys; rate limits tracked per (key, model); progress checkpointed so an
-       interrupted run resumes. Outcome: 9{,}037 of the 10{,}128 specifications hold at least one
-       verified item (\Cref{fig:bank-coverage}).};
+      {18--19 pooled API keys; rate limits tracked per (key, model); progress checkpointed so an
+       interrupted run resumes. Outcome: the run's output covers 9{,}535 of the 10{,}128
+       specifications; the database measured for the evaluation held 9{,}037 (\Cref{fig:bank-coverage}).};
   \end{tikzpicture}
   \caption[The question-generation pipeline]{The question-generation pipeline. The decisive stage is verification
     by a different model that sees the question and options but not the marked
-    answer: an item is kept only if that independent solve agrees with the key
-    and the item tests the exact target skill.}
+    answer: an item is rejected if it does not test the exact target skill or if
+    that independent solve disagrees with the key. An item for which the solver
+    returns no answer is not rejected. Pilot runs generated with the verifier's
+    model, so for those items the two models were the same.}
   \label{fig:generation-pipeline}
 \end{figure}

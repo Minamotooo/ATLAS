@@ -32,7 +32,7 @@ the engine. \Cref{fig:user-journey} follows a learner through the system before
     ]
     % --- serving path -------------------------------------------------
     \node[box] (ui) at (0,0) {React + Vite client\\{\scriptsize diagnostic, practice, mastery; admin views}};
-    \node[box] (api) at (0,-2.1) {FastAPI application\\{\scriptsize 14 learner + 11 admin endpoints}};
+    \node[box] (api) at (0,-2.1) {FastAPI application\\{\scriptsize 18 learner + 11 admin endpoints}};
     \node[box] (engine) at (0,-4.2) {Adaptive engine\\{\scriptsize BKT $+$ mastery policy $+$ diagnostic}};
     \node[store] (db) at (0,-6.3) {PostgreSQL (Supabase)\\{\scriptsize learners, mastery, questions, ontology}};
 
@@ -81,10 +81,10 @@ the engine. \Cref{fig:user-journey} follows a learner through the system before
     Knowledge ontology & \path{Ontology/}, \path{Backend/tree_data/} & Defines skills, their Bloom levels, their topics, and the prerequisite edges between them. Compiled from source into the served JSON artefacts by a build script that enforces acyclicity and applies transitive reduction. \\
     Inference engine & \path{Backend/bkt.py}, \path{bloom_taxonomy.py}, \path{mastery_updater.py}, \path{skill.py}, \path{skill_tree.py} & Maintains and updates per-skill mastery; owns the graph, its cycle check and its topological ordering. \\
     Session logic & \path{Backend/diagnostic.py}, session state in \path{server.py} & Runs a diagnostic or practice session: which skill to test next, which Bloom level, which question, when to stop. \\
-    Serving API & \path{Backend/server.py} & Exposes catalogue, session and mastery endpoints; composes engine and database. \\
+    Serving API & \path{Backend/server.py}, \path{auth.py} & Exposes catalogue, account, session and mastery endpoints; composes engine and database; hashes passwords, issues and checks signed bearer tokens, and throttles failed sign-ins. \\
     Content pipeline & \path{data-gen/} & Parses the corpus, builds a retrieval index, generates and verifies questions, loads them to the database. \\
     Client & \path{Frontend/} & Renders the catalogue, question flow and mastery views; handles bilingual display and mathematical typesetting. \\
-    Administration & \path{Backend/admin_ontology.py}, \path{admin_stats.py} & Skill-graph curation against the ontology source, with cycle checks, and cohort statistics with CSV/JSON export. Access is gated by a username allow-list sent in a request header, which is not authentication (\Cref{sec:deviations-auth}). \\
+    Administration & \path{Backend/admin_ontology.py}, \path{admin_stats.py} & Skill-graph curation against the ontology source, with cycle checks, and cohort statistics with CSV/JSON export. Access requires a signed bearer token whose username is on a server-side allow-list, re-checked on every request; administrator accounts are created by a command-line tool and cannot self-register (\Cref{sec:deviations-auth}). \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -96,7 +96,10 @@ API process: the client never holds a credential that can write to the database,
 which is why there is no direct client-to-database arrow even though the
 database vendor supports one. Second, the corpus sits strictly inside the
 offline pipeline and is never served: generated items reach the database, but
-the copyrighted source text never leaves the build environment.
+the copyrighted source text is never shown to a learner. It does leave the
+team's machines in one direction --- retrieved excerpts are sent to the hosted
+model as grounding --- and \Cref{sec:ip} examines what the model provider's
+terms permit it to do with them.
 
 \paragraph{Safety considerations.} The system carries no physical-safety risk,
 but it does carry a decision-quality risk: a learner may reallocate study time
@@ -201,7 +204,7 @@ answered skill.
 
 \textbf{Phase 2 --- Ancestor pull-up.} If the response was correct, traverse the
 skill's ancestors breadth-first and raise each to at least the answered skill's
-new posterior:
+updated estimate $P(L_{n+1})$ from \Cref{eq:transition}:
 \begin{equation}
   P(a) \leftarrow \max\bigl(P(a),\, P(s)\bigr)
   \qquad \forall a \in \operatorname{ancestors}(s)
@@ -282,8 +285,10 @@ deepest skills at 0.20, interpolated linearly between, encoding the assumption
 that foundational material is more likely already held. The depth prior applies
 only where the learner has no stored mastery: a skill already recorded in
 \texttt{user\_skill} starts the session at its stored value, so a diagnostic
-builds on earlier practice instead of overwriting it. A diagnostic asks one
-question per section skill, capped at 30 and never fewer than five.
+builds on earlier practice instead of overwriting it. A diagnostic asks at most
+one question per section skill, up to 30 (a configurable limit). Its advertised
+length is never below five, so a section with fewer skills that can be asked
+about ends sooner than advertised (\Cref{sec:revisions-length}).
 
 Having chosen a skill and a target Bloom level, the engine searches for an item
 through a fallback ladder, because the ideal item frequently does not exist in
@@ -294,9 +299,11 @@ Bloom'' means the offsets $[0,+1,-1,+2,-2,+3,-3]$ tried in that order. If no
 tier yields an item, the skill is marked tested and the session advances --- the
 design decision that a missing question must never stall a session (NFR3).
 \Cref{fig:fallback-ladder} draws the ladder. Once an item is found, its options
-are shuffled and relabelled for this session, and the per-option explanations
-and distractor tags are withheld until the learner has answered; the answer is
-graded against the label the learner saw (\Cref{sec:revisions-key}).
+are shuffled and relabelled for this session --- unless they refer to one another
+by letter or position, as in ``all of the above'' --- and the per-option
+explanations and distractor tags are withheld until the learner has answered;
+the answer is graded against the label the learner saw
+(\Cref{sec:revisions-key}).
 
 \input{figures/fig_fallback_ladder}
 
@@ -307,8 +314,9 @@ upstream rather than by the topic itself. Rule A fires when, among the last five
 answers, at least three wrong ones implicate the same missing prerequisite,
 evidence that comes from the
 \texttt{option\_\allowbreak missing\_\allowbreak prerequisites} table ---
-each distractor is annotated with the skill whose absence would lead a learner
-to choose it. Rule A does not consult that prerequisite's own estimate. Rule B
+a distractor is annotated with the skill whose absence would lead a learner to
+choose it. In the generated bank 86\% of distractors carry such a tag; those of
+the 190 root skills carry none, since a root has no prerequisite to name. Rule A does not consult that prerequisite's own estimate. Rule B
 fires when accuracy over the last eight attempts falls below 40\% \emph{and} a
 prerequisite named by those wrong answers has mastery below 0.60; the weakest
 such prerequisite is chosen. Either rule injects two prerequisite-focused
@@ -351,10 +359,14 @@ needs distractor annotations; Rule B is a coarser safety net.
 \end{figure}
 
 The first ontology was derived from a sample of the corpus and yielded 430
-skills across 66 topics with 471 edges. In use it proved too coarse: a topic
+skills with 471 edges after reduction. Its topic vocabulary was its own, not the
+syllabus's: 115 topic codes, merged into 66 topics for the catalogue. Each code
 held on average fewer than four skills, so a failure inside a topic could not be
-localised further, and the conjunctive gate had too few edges to act on. The
-graph was therefore rebuilt from the complete corpus --- all 4{,}474 parsed
+localised further, and one skill in seven had no prerequisite, so the
+conjunctive gate had nothing to test for it. Its edge density was not the
+problem --- at 1.10 edges per skill it was slightly denser than the rebuild ---
+but large parts of the syllabus were not represented at all. The graph was
+therefore rebuilt from the complete corpus --- all 4{,}474 parsed
 records of all six books --- at a granularity where a node names one action, and
 the rebuild is now the catalogue the application serves. \Cref{fig:ontology-build}
 shows how it was built.
@@ -362,11 +374,11 @@ shows how it was built.
 \input{figures/fig_ontology_build}
 
 
-\Cref{tab:ontology-compare} compares the two. The two edge counts given there
-are both real and differ for a reason worth stating: the ontology source asserts
-1{,}743 prerequisite relations, and the build's transitive reduction removes the
-60 that are implied by a longer path, leaving 1{,}683 direct edges in the
-compiled catalogue. It is the compiled figure that \Cref{eq:gating} acts on.
+\Cref{tab:ontology-compare} compares the two. The two edge counts given for
+each are both real and differ for a reason worth stating: the rebuild's source
+asserts 1{,}743 prerequisite relations, and the build's transitive reduction
+removes the 60 that are implied by a longer path, leaving 1{,}683 direct edges in
+the compiled catalogue (for the legacy ontology, 515 and 471). It is the compiled figure that \Cref{eq:gating} acts on.
 
 \begin{table}[htbp]
   \centering
@@ -377,14 +389,15 @@ compiled catalogue. It is the compiled figure that \Cref{eq:gating} acts on.
     Property & Legacy (superseded) & Rebuild (served) \\
     \midrule
     Skills & 430 & 1{,}688 \\
-    Prerequisite edges (source) & 471 & 1{,}743 \\
+    Prerequisite edges (source) & 515 & 1{,}743 \\
     Prerequisite edges (compiled) & 471 & 1{,}683 \\
-    Topics covered & 66 & 183 of 183 \\
+    Topics covered & 66 (own vocabulary) & 183 of 183 (syllabus) \\
     Corpus coverage & sample & all 4{,}474 records \\
     Maximum graph depth & 7 & 9 \\
-    Isolated skills & --- & 0 \\
+    Skills with no prerequisite & 61 (14.2\%) & 190 (11.3\%) \\
+    Isolated skills & 0 & 0 \\
     Unresolved prerequisite references & --- & 0 \\
-    Connected components (largest) & --- & 87 (482) \\
+    Connected components (largest) & 16 (380) & 87 (482) \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -428,11 +441,11 @@ intermediate prerequisite was unmastered.
     \toprule
     Table & Contents and constraints \\
     \midrule
-    \texttt{users} & Learner identity: surrogate UUID, unique username. \\
+    \texttt{users} & Learner identity: surrogate UUID, unique username, a salted scrypt password hash (NULL for accounts created before passwords existed) and creation time. \\
     \texttt{user\_skill} & Per-learner, per-skill mastery on $[0,100]$; composite primary key; cascades on learner or skill deletion. \\
     \texttt{skills} & Skill identifier and description; description is NOT NULL. Holds the 1{,}688 served skills and the legacy identifiers that older questions still reference (2{,}212 rows). \\
     \texttt{questions} & Stem, Bloom level, and topic. \texttt{topic} is a foreign key to \texttt{ontology\_topics}, so it stores a topic \emph{code}, never a display label. \\
-    \texttt{question\_options} & Four options per question, label constrained to A--D, correctness flag, and a per-option explanation. \\
+    \texttt{question\_options} & Up to four options per question (the generator always emits four), label constrained to A--D and unique per question, correctness flag, and a per-option explanation. \\
     \path{option_missing_prerequisites} & Maps a distractor to the skill whose absence explains choosing it --- the evidence source for spillover Rule A. \\
     \texttt{ontology\_topics}, \texttt{ontology\_skill\_topics}, \texttt{ontology\_skill\_edges} & Topic codes, which \texttt{questions.topic} references, and a mirror of topic memberships and edges. Only the topic codes are current: the memberships and edges still describe the legacy 430-skill ontology and are not read at runtime (\Cref{sec:revisions-mirror}). \\
     \bottomrule
@@ -453,9 +466,13 @@ can never fall out of sync with the values it is derived from.
 
 \subsection{API surface}
 
-The learner-facing API is a flat, session-oriented REST surface of 14 endpoints,
+The learner-facing API is a flat, session-oriented REST surface of 18 endpoints,
 and a further 11 administrative endpoints sit under \texttt{/admin/}: two for
-statistics and nine for ontology curation (\Cref{tab:api}). The two session
+statistics and nine for ontology curation (\Cref{tab:api}). Only the catalogue,
+the public statistics, sign-up and sign-in are open. Every other endpoint
+requires a signed bearer token: a learner's data and sessions answer only to
+that learner, and administrative endpoints only to an allow-listed
+administrator. The two session
 families are deliberately symmetric --- \texttt{start}, \texttt{status},
 \texttt{next}, \texttt{answer} --- so the client can drive either flow with one
 component. \Cref{fig:sequence} follows one diagnostic through the API.
@@ -469,19 +486,23 @@ component. \Cref{fig:sequence} follows one diagnostic through the API.
     Endpoint & Purpose \\
     \midrule
     \texttt{GET /catalog} & Courses, sections and topics from the compiled ontology \\
-    \texttt{GET /users/\{name\}/}, \texttt{POST /users/} & Look up and create a learner \\
+    \texttt{GET /stats/public} & Platform figures for the landing page (cached) \\
+    \texttt{POST /auth/signup}, \texttt{/auth/login} & Create an account or sign in with a password; returns a seven-day bearer token \\
+    \texttt{GET /auth/me} & The signed-in account, with its current administrator flag \\
+    \texttt{GET /users/\{id\}/progress} & Progress across every course and section \\
+    \texttt{GET /users/\{id\}/mastery} & Mastery table and map across all diagnosed sections \\
     \texttt{GET .../sections/\{id\}/state} & Diagnostic gate and lock state for a section \\
     \texttt{GET .../sections/\{id\}/mastery} & Mastery graph and table for visualisation \\
     \texttt{POST .../diagnostic/retake} & Reset section mastery and clear its sessions \\
-    \texttt{POST /diagnostic/start} & Begin a diagnostic session \\
+    \texttt{POST /diagnostic/start} & Begin a diagnostic session; returns the first question \\
     \texttt{GET /diagnostic/\{id\}/status}, \texttt{/next} & Session progress; fetch next selected question \\
     \texttt{POST /diagnostic/\{id\}/answer} & Submit a response; triggers the three-phase update \\
     \texttt{POST /topic-practice/start} & Begin practice on one topic \\
     \texttt{GET /topic-practice/\{id\}/status}, \texttt{/next} & Progress; next question, including injected spillover items \\
     \texttt{POST /topic-practice/\{id\}/answer} & Submit a response; evaluates spillover rules \\
     \midrule
-    \texttt{GET /admin/stats/overview}, \texttt{/export} & Cohort statistics; full per-skill export as CSV or JSON \\
-    \texttt{/admin/ontology/\dots} (9 endpoints) & Read the ontology source (meta, topic graph, filtered graph); create, edit and delete skills and edges; rename topics \\
+    \texttt{GET /admin/stats/overview}, \texttt{/export} & Cohort statistics; every learner's current per-skill mastery as CSV or JSON \\
+    \texttt{/admin/ontology/\dots} (9 endpoints) & Read the ontology source (meta, topic graph, filtered graph); create, edit and delete skills; create and delete edges; rename topics \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -502,11 +523,18 @@ to a generator model as grounding \cite{lewis2020retrieval}.
 
 The design decision that matters most is the second stage. A generated item is
 not accepted on the generator's own word: a \emph{different, cheaper} model
-(Gemini 3.1 Flash-Lite, against the generator's Gemini 3.5 Flash-Lite)
-independently checks that the item is on-topic for the claimed skill, and
-\emph{blind re-solves} it --- it is shown the question and options but not the
-marked answer --- and the item is accepted only if its independent answer agrees
-with the marked one. Letting a model grade its own output biases towards false
+(Gemini 3.1 Flash-Lite, against the production generator's Gemini 3.5
+Flash-Lite) independently checks that the item is on-topic for the claimed
+skill, and \emph{blind re-solves} it --- it is shown the question and options but
+not the marked answer --- and the item is rejected if it is off-topic or if its
+independent answer disagrees with the marked one. Two qualifications follow from
+the code. An item for which the verifier returns no answer at all is not
+rejected; and items from the pilot runs, which generated with the verifier's own
+model, were checked by the model that wrote them. Of the 12{,}343 generated
+questions, 320 are marked as not fully verified --- either their specification
+ran out of retries before reaching its quota, or, before a fix on 19 September,
+a failed verification call let them through --- and the loader does not filter
+on that mark. Letting a model grade its own output biases towards false
 confidence; an independent judge with no sight of the expected answer is a real
 check. The cost asymmetry is deliberate: generation uses the stronger model
 because it is the harder task, verification uses the cheaper one because
@@ -519,10 +547,11 @@ across several specifications to reduce call count.
 legacy ontology implies $430 \times 6 = 2{,}580$ specifications; the rebuilt
 ontology implies $1{,}688 \times 6 = 10{,}128$. This is the dominant cost driver
 in the project (\Cref{sec:budget}). The run against the rebuilt ontology has
-since been carried out: 9{,}037 of the 10{,}128 specifications (89\%) hold at
-least one verified item, 12{,}223 questions in all, and 1{,}647 of the 1{,}688
-skills can be asked about (\Cref{fig:bank-coverage}). Physics, at 74\% of its
-specifications, is the thin subject.
+since been carried out. Its output holds 12{,}343 questions covering 9{,}535 of
+the 10{,}128 specifications (94\%) and 1{,}678 of the 1{,}688 skills. The database
+measured for the evaluation held less of it: 12{,}223 questions on served
+skills, covering 9{,}037 specifications (89\%) and 1{,}647 skills, with Physics
+the thin subject at 74\% (\Cref{fig:bank-coverage}).
 
 \input{figures/fig_bank_coverage}
 
@@ -534,8 +563,8 @@ $10{,}000$ learners against 1{,}688 skills is under $2\times10^7$ rows of two
 identifiers and a float, which is well within commodity capacity.
 
 \textbf{Inference cost.} One response costs one constant-time Bayesian update
-plus an ancestor traversal bounded by graph depth (9) and a successor refresh
-over direct children. The engine is not the scaling bottleneck; database round
+plus a traversal of the answered skill's ancestors --- at most 15 skills in the
+served graph, whose depth is 9 --- and a successor refresh over direct children. The engine is not the scaling bottleneck; database round
 trips during question search are, as the measurement in \Cref{fig:latency}
 confirms.
 
@@ -573,7 +602,7 @@ confirms.
     Tailwind CSS & Utility classes kept styling consistent across developers without a design system. & Verbose markup; class strings are hard to review in diffs. \\
     Gemini API & After local generation proved infeasible on CPU (\Cref{sec:feasibility}), a hosted model supplied the throughput; free-tier keys could be pooled to raise it further. & Rate limits shape the pipeline's architecture; a hosted model is a dependency the project does not control, and model updates can silently change output quality. \\
     Sentence-transformers & Multilingual embeddings are required for a Bangla corpus; English-only models retrieve poorly here \cite{reimers2019sentence}. & A large download and CPU-bound indexing; embedding quality on Bangla mathematical text is materially worse than on English prose. \\
-    Git and GitHub & Version control and the integration point for five developers working on separable subsystems. & --- \\
+    Git, GitHub and GitHub Actions & Version control and the integration point for five developers working on separable subsystems; Actions runs the harness, the ontology validator and the client build on every push to the main line and every pull request into it (\Cref{sec:implementation}). & Added after evaluation, so it guarded none of the development described here; it checks but does not require review before merge. \\
 \end{longtable}
 \endgroup
 
@@ -589,10 +618,13 @@ rolls the edge back if it would close a cycle. The graph cannot enter an invalid
 state through the public interface.
 
 \textbf{Ontology.} Generated artefacts are never hand-edited. The source is
-compiled by script, and the editorial decisions that cannot be derived from data
---- topic aliases, display labels, course and section layout --- live in a single
-configuration file. Rebuilding is a one-command operation, which is what made a
-late full rebuild affordable.
+compiled by script, and the catalogue decisions that cannot be derived from data
+--- display labels, topic aliases, course and section layout --- live in a single
+configuration file; the editorial decisions about skills and edges are recorded
+as the scripts that applied them. Compiling a rebuilt source into the served
+catalogue is a single command, given the rebuild's source directory (without
+it, the compiler still defaults to the legacy source), which is what made
+adopting a late full rebuild affordable.
 
 \textbf{Content pipeline.} Two failures shaped the implementation more than any
 design intent. The first: source books are machine-extracted, and one corrupt
@@ -615,39 +647,84 @@ normalisation has a side effect found in the end-to-end check: it also splits a
 \LaTeX{} command that begins with \verb|\n|, such as \verb|\neq| or \verb|\nu|
 (\Cref{sec:revisions-render}).
 
-\textbf{Process.} Work was carried out in a shared Git repository with
-subsystem-aligned branches merged into a main line --- 119 commits between
-April and September 2026 from five contributors (\Cref{fig:commits}). In place of a formal CI service,
-the project relies on a credential-free test harness that any developer can run
-in seconds before merging (\Cref{sec:evaluation}), plus a chain of handover
-documents that record the state and rationale of each subsystem at the point it
-changed hands. Those documents are themselves an engineering artefact: they
-exist because the project spanned several months and five people, and knowledge
-that lived only in one contributor's head was repeatedly found to be the
-project's real bottleneck.
+\textbf{Process.} Work was carried out in a shared Git repository hosted on
+GitHub --- 142 commits between April and October 2026 from five contributors
+(\Cref{fig:commits}). The integration practice is stated here as it was, not
+as it should have been. Apart from a single pull request in April, which merged
+an early feature branch, every change reached the main line either as a direct
+push or as a local merge (the retrieval work, for instance, lived on its own
+branch until it was merged in July and again in September). Of the 21 merge
+commits, one is that pull request, three bring a subsystem branch into the main
+line, and seventeen merely reconcile a developer's local copy with the shared
+one.
+
+\textbf{Code review.} There was no formal code-review practice: no change was
+gated on a second member's approval, and the repository did not require one.
+This is a real process gap rather than a stylistic choice. Its consequences are
+visible in \Cref{sec:revisions} --- the topic-filter defect and the 1{,}000-row
+truncation are both errors that a reviewer reading the query alongside the
+schema could plausibly have caught before the end-to-end check did.
+
+\textbf{Testing before integration.} The quality gate that did exist during
+development was the credential-free test harness (\Cref{sec:evaluation}), which
+any developer could run in seconds before merging. It was a convention, not an
+enforced step: nothing prevented a merge without it.
+
+\textbf{Continuous integration, added after evaluation.} That gap has since
+been closed. A GitHub Actions workflow (\path{.github/workflows/ci.yml}) runs on
+every push to the main line and on every pull request into it. It needs no
+secrets and performs three checks, any one of which fails the run: the
+end-to-end harness against its in-memory database stand-in; the ontology's
+structural validator; and a clean dependency install and production build of
+the client. Deployment is automated separately: the client host and the API host
+(\Cref{sec:deployment}) each build directly from the GitHub repository. What
+remains manual is review itself: the workflow makes a change's test status
+visible on its pull request, but requiring an approving review before merge is
+a repository rule the team has not yet enabled, and it is listed as future work
+(\Cref{sec:future}).
+
+\textbf{Handover documents.} Alongside the code, a chain of handover documents
+records the state and rationale of each subsystem at the point it changed
+hands. Those documents are themselves an engineering artefact: they exist
+because the project spanned several months and five people, and knowledge that
+lived only in one contributor's head was repeatedly found to be the project's
+real bottleneck.
 
 \section{Deployment}
 \label{sec:deployment}
 
-\textbf{Target environment.} The system deploys as two processes and one managed
-service: a Python ASGI application serving the API, a static bundle for the
-client, and the hosted PostgreSQL instance. A container definition is provided
-for the backend. Configuration is by environment variables --- the database URL
-and service key --- supplied through a file that is excluded from version
-control; the client takes the API base URL at build time and defaults to the
-local backend.
+\textbf{Target environment.} The system is deployed publicly as two services
+and one managed database. The API is a single Python ASGI process in a container
+(\path{Backend/Dockerfile}), which ships the compiled catalogue and the ontology
+source the administrator editor needs. It runs on Render's free tier, described
+by \path{render.yaml}. The client is a static Vite build served by Vercel, and the
+database is the hosted Supabase PostgreSQL instance. Configuration is by
+environment variables: the database URL and service key, the token-signing
+secret, the administrator allow-list, the permitted CORS origins, the
+diagnostic length, and two switches for demonstration and debugging. In
+deployment they are set in the hosts' dashboards (the signing secret is
+generated by the host); locally they come from a git-ignored
+\path{Backend/.env}, for which \path{Backend/.env.example} is the template. The
+client takes the API base URL at build time and defaults to the local backend.
 
 \textbf{Release process.} The ontology is compiled and its report inspected;
-generated questions are validated and loaded with a dry run first; the backend
-and client are then started. The deliberate ordering reflects the dependency
-chain in \Cref{fig:architecture}: content cannot be loaded against an ontology
-that has not been compiled.
+generated questions are validated and loaded with a dry run first; the code is
+then pushed to GitHub, from which Render rebuilds the API container and Vercel
+rebuilds the client. Two steps are one-time: adding the password column to an
+existing database, and creating administrator accounts with a command-line
+tool, since administrator names cannot self-register. The deliberate ordering
+reflects the dependency chain in \Cref{fig:architecture}: content cannot be
+loaded against an ontology that has not been compiled.
 
 \textbf{Operation and maintenance.} The prototype is operated by the project
-team. Monitoring is limited to structured logging of question-search behaviour
---- each search prints which tier matched and how long the database query took,
-which is what made the topic-code defect in \Cref{sec:revisions} visible.
-Backup is delegated to the managed database service.
+team. The only health signal in deployment is the host's periodic check of the
+catalogue endpoint. A development switch adds structured logging of
+question-search behaviour --- each search prints which tier matched and how long
+the database query took, which is what made the topic-code defect in
+\Cref{sec:revisions} visible --- but it is off in the deployed configuration.
+On the free tier the API sleeps when idle, and every sleep, restart or redeploy
+discards in-progress sessions (\Cref{sec:deviations-session}). Backup is
+delegated to the managed database service.
 
 \textbf{Resources consumed.} One small application process (well under a
 gigabyte of memory, since the loaded graph is a few thousand nodes), one static

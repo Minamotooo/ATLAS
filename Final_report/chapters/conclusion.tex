@@ -15,14 +15,14 @@
     \toprule
     Obj. & Status & Basis \\
     \midrule
-    O1 & Achieved & 1{,}688 skills, 1{,}743 edges, all 183 syllabus topics populated; validated acyclic, depth 9, zero isolated skills, zero unresolved references; adopted as the served catalogue \\
+    O1 & Achieved & 1{,}688 skills, 1{,}743 edges (1{,}683 after transitive reduction), all 183 syllabus topics populated; validated acyclic, depth 9, zero isolated skills, zero unresolved references; adopted as the served catalogue \\
     O2 & Achieved & Bloom-conditioned BKT implemented from the equations; exercised on every response by the verification harness \\
     O3 & Achieved in implementation & Ancestor pull-up and conjunctive gating implemented; pull-up verified after every correct answer, but the ordering is not kept through later wrong answers (4--8\% of edges invert). Whether the estimates match real learner knowledge is untested \\
     O4 & Achieved & The diagnostic stays inside the section under test, builds on stored mastery, runs to completion in all 51 sections and releases the mastery gate; eight sections end short of their advertised length \\
     O5 & Achieved & Topic practice runs to the mastery threshold; spillover fires on the intended evidence, 84 times in the live check \\
-    O6 & \textbf{Largely achieved} & 12{,}223 verified questions on the served skills; 9{,}037 of the $1{,}688 \times 6 = 10{,}128$ specifications (89\%) covered, Physics 74\%; 41 skills without a question; 8.3\% of served questions have rendering defects \\
-    O7 & Achieved & Ten-route web client (eight learner routes, two administrator) with diagnostic, practice and mastery views, bilingual, with Bangla and \LaTeX{} rendering \\
-    O8 & Achieved & 29-check credential-free harness passing completely, and a live end-to-end check across all 51 sections (\Cref{sec:live-check}) \\
+    O6 & \textbf{Largely achieved} & 12{,}343 generated questions covering 94\% of the $1{,}688 \times 6 = 10{,}128$ specifications, 10 skills without a question; the database measured on 28 September held 12{,}223 on served skills (89\%, Physics 74\%, 41 skills without), with 8.3\% of served questions then showing rendering defects, since repaired in the stored content \\
+    O7 & Achieved & Eleven-route web client (nine learner routes, including a learner-wide mastery page, and two administrator) with password sign-in, diagnostic, practice and mastery views, bilingual, with Bangla and \LaTeX{} rendering; deployed publicly \\
+    O8 & Achieved & 54-check credential-free harness, covering the engine and authentication, passing completely; and a live end-to-end check across all 51 sections (\Cref{sec:live-check}) \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -35,8 +35,9 @@ self-consistent. The single most valuable thing the project learned is not in
 the engine at all: it is that the knowledge structure, not the inference
 algorithm, is the binding constraint on a system like this. A sophisticated
 update rule has almost nothing to reason with over a graph that holds fewer
-than four skills per topic and leaves many skills with no prerequisite at all;
-what fixed it was coverage and connectedness, not a denser edge ratio. Most of the engineering effort in the second half of the project went into
+than four skills per topic and leaves much of the syllabus unrepresented; what
+fixed it was coverage of the whole syllabus at a finer granularity, not a denser
+edge ratio. Most of the engineering effort in the second half of the project went into
 the ontology for exactly that reason, and that is the finding most likely to
 transfer to anyone attempting similar work.
 
@@ -50,10 +51,12 @@ Stated plainly, and in the order that matters:
   \item \textbf{No fitted parameters.} All model parameters are pedagogical
     priors; the literature is clear that fitted and individualised parameters do
     better \cite{yudelson2013individualized,baker2008more}.
-  \item \textbf{Question-bank quality now limits more than its size.} The
-    generation run covers 89\% of the specification space, but Physics lags at
-    74\%, 41 skills have no question, 8.3\% of served questions render wrongly,
-    and 7{,}692 legacy-keyed questions are unreachable.
+  \item \textbf{The question bank is not fully loaded, and its quality is only
+    partly checked.} The generation run covers 94\% of the specification space,
+    but the database measured held 89\%, with Physics at 74\% and 41 skills
+    without a question. 320 generated questions are not marked fully verified,
+    the client still mis-renders one class of mathematics, and 7{,}692
+    legacy-keyed questions are unreachable.
   \item \textbf{Open engine defects found by the end-to-end check}
     (\Cref{sec:revisions}): the ancestor ordering is not kept through wrong
     answers; fallback items are credited to the target skill and level; some
@@ -62,18 +65,26 @@ Stated plainly, and in the order that matters:
   \item \textbf{The ontology has not been reviewed by domain experts} --- 32
     disconnected fragments and a body of hand-authored chemistry edges await a
     chemist and a physicist.
-  \item \textbf{Production-readiness gaps:} no password authentication (the
-    administrator pages trust a username header), in-memory session state,
-    wide-open CORS, no accessibility audit, no load test.
+  \item \textbf{Production-readiness gaps:} in-memory session state, lost
+    whenever the free-tier host sleeps; no password reset, account deletion or
+    token revocation; no privacy notice or consent process for minors; CORS open
+    to any origin unless configured; fonts and graph scripts loaded from
+    third-party servers; no accessibility audit; no load test.
 \end{enumerate}
 
 \subsection{Future work}
 \label{sec:future}
 
-\textbf{Immediate, and blocking deployment.} Password authentication and
-server-side sessions; persistent session state; CORS restriction. These are
-small, well-understood, and are the difference between a demonstrator and
-something that may lawfully hold real learner data.
+\textbf{Immediate, and blocking use with real learners.} Persistent session
+state; account deletion, password reset and token revocation; a privacy notice
+and a consent process suited to users under 18; restricting CORS to the deployed
+client; and serving fonts and scripts from the application's own origin. These
+are small, well-understood, and are the difference between a public
+demonstrator and something that may lawfully hold real learner data.
+
+\textbf{Closing the process gap.} Protect the main branch so that every change
+arrives through a pull request that the continuous-integration workflow has
+passed and a second member has approved (\Cref{sec:implementation}).
 
 \textbf{Closing the engine defects the end-to-end check found.} Credit each
 answer to the skill and Bloom level of the item actually served; record
@@ -83,12 +94,15 @@ bound the fallback ladder's queries; and decide how a wrong answer on an
 ancestor should interact with the ordering its descendants imply
 (\Cref{sec:revisions}).
 
-\textbf{Completing the knowledge base.} The generation run has covered 89\% of
-the $1{,}688 \times 6 = 10{,}128$ specifications; what remains is the other 1{,}091,
-Physics first, and re-keying or regenerating the 7{,}692 legacy questions. The
-bank also needs a repair pass for the 1{,}015 questions that render wrongly, and
-its distractor tags need pointing at served skills, since 38\% still name legacy
-ones. Alongside it, domain-expert review of the 32 disconnected fragments and the
+\textbf{Completing the knowledge base.} The generation run covers 94\% of the
+$1{,}688 \times 6 = 10{,}128$ specifications, but the database held 89\% when
+measured; what remains is loading the rest of the output, generating the last
+593 specifications, deciding whether to keep the 320 questions not marked fully
+verified, and re-keying or retiring the 7{,}692 legacy questions, whose
+distractor tags account for nearly all the tags that name legacy skills. The
+client's newline normalisation also needs to leave mathematics alone, so that
+newly loaded content does not reintroduce the rendering defect repaired in the
+stored bank. Alongside it, domain-expert review of the 32 disconnected fragments and the
 hand-authored edges, since a wrong prerequisite edge propagates silently under
 \Cref{eq:pullup}.
 

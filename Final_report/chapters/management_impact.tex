@@ -15,12 +15,14 @@ without blocking each other: the engine, the content pipeline and the client
 each depend on the ontology's \emph{interface} but not on each other's internals.
 
 \Cref{fig:gantt} shows the schedule. The
-version-control history (\Cref{fig:commits}) records 119 commits between April
-and September 2026 in three bursts --- the engine, API and first interface in
-April; retrieval and the first per-subject ontologies in July; the generation
-pipeline, the ontology rebuild, the administrator tools and this report in
-September. No work reached the shared repository between the bursts, so the
-chart is the plan of record rather than a trace of the commit history.
+version-control history (\Cref{fig:commits}) records 142 commits between 5
+April and 12 October 2026 in four bursts --- the engine, API and first interface
+in April; retrieval and the first per-subject ontologies in July; the
+generation pipeline, the ontology rebuild and the administrator tools in
+September; and authentication, deployment and the final report from the end of
+September to mid-October. No work reached the shared repository between the
+bursts, so the chart is the plan of record rather than a trace of the commit
+history.
 
 \begin{figure}[htbp]
   \centering
@@ -29,7 +31,7 @@ chart is the plan of record rather than a trace of the commit history.
       time slot format=isodate-yearmonth, time slot unit=month,
       title label font=\small, bar label font=\small,
       bar/.style={fill=gray!40}
-    ]{2026-03}{2026-09}
+    ]{2026-03}{2026-10}
     \gantttitlecalendar{year, month=shortname} \\
     \ganttbar{Requirements \& research}{2026-03}{2026-04} \\
     \ganttbar{Engine design \& BKT core}{2026-04}{2026-06} \\
@@ -38,7 +40,8 @@ chart is the plan of record rather than a trace of the commit history.
     \ganttbar{Content pipeline}{2026-07}{2026-09} \\
     \ganttbar{Ontology rebuild}{2026-09}{2026-09} \\
     \ganttbar{Testing \& hardening}{2026-08}{2026-09} \\
-    \ganttbar{Report \& presentation}{2026-09}{2026-09}
+    \ganttbar{Authentication \& deployment}{2026-10}{2026-10} \\
+    \ganttbar{Report \& presentation}{2026-09}{2026-10}
   \end{ganttchart}
   \caption{Project schedule. The ontology rebuild in September was not in the
     original plan; it was forced by Investigation 2 (\Cref{sec:investigation}).}
@@ -53,17 +56,18 @@ instructive.
 \begin{enumerate}
   \item \textbf{A late, unplanned ontology rebuild.} The plan assumed the
     knowledge structure was a one-time input. It turned out to be the project's
-    critical path: the first ontology was too sparse for the gating policy to
-    act on, and rebuilding it consumed most of September. The schedule absorbed
-    this only because the compiler-based build made a rebuild a one-command
-    operation.
+    critical path: the first ontology was too coarse, and covered too little of
+    the syllabus, for the gating policy to localise failures, and rebuilding it
+    consumed most of September. The schedule absorbed this only because
+    compiling a rebuilt source into the served catalogue was a single command.
   \item \textbf{A discarded content-generation approach.} Weeks of work on local
     model inference were written off when measurement showed it could not finish
     in the remaining schedule (Investigation 1). Migrating to a hosted API
     recovered the capability but consumed schedule that had been allocated to
     coverage.
-  \item \textbf{Scope reduction on authentication.} Deferred deliberately once
-    it became clear the ontology work would not otherwise finish.
+  \item \textbf{Late authentication.} Deferred while the ontology work
+    finished, then added in October, before public deployment: password accounts
+    with salted hashes and signed bearer tokens (\Cref{sec:deviations-auth}).
 \end{enumerate}
 
 \begin{table}[htbp]
@@ -75,11 +79,11 @@ instructive.
     Risk & Realised? & Mitigation and outcome \\
     \midrule
     Content generation infeasible at required scale & \textbf{Yes} & Measured early rather than assumed; switched to a hosted API with pooled keys. Cost the schedule, not the deliverable. \\
-    Knowledge structure inadequate for the inference built on it & \textbf{Yes} & Detected by structural analysis rather than by a user complaint; rebuild was affordable because the ontology build was automated from the start. \\
-    Machine-generated questions are wrong or off-topic & Partly & Two-model generate-then-verify with blind re-solve; only items passing both checks are written. \\
+    Knowledge structure inadequate for the inference built on it & \textbf{Yes} & Detected by structural analysis rather than by a user complaint; rebuild was affordable because the compile step had been automated before the rebuild began. \\
+    Machine-generated questions are wrong or off-topic & Partly & Two-model generate-then-verify with blind re-solve; items that fail either check are rejected, though an item the verifier cannot answer is let through. \\
     Source corpus corruption propagating silently & \textbf{Yes} & One malformed record destroyed 334 neighbours before the parser was made resynchronising; escape repair made unconditional. \\
-    External API rate limits or cost overrun & \textbf{Yes} & Key pooling, adaptive backoff, batch verification, resumable progress files. One parallelised run was halted mid-flight when its consumption rate proved unsustainable, and the work was restructured to a cheaper sequential method. \\
-    Knowledge loss across a five-person, multi-month project & Partly & A chain of handover documents recording state and rationale per subsystem; these were written precisely because context kept being lost between sessions and contributors. \\
+    External API rate limits or cost overrun & \textbf{Yes} & Key pooling, adaptive backoff, batch verification, resumable progress files for the question-generation API. Separately, a highly parallel, assistant-driven ontology-extraction run failed mid-flight on the assistant's usage limit; the work was restructured into larger batches run with little or no concurrency. \\
+    Knowledge loss across a five-person, multi-month project & Partly & A chronological chain of handover documents written in September, recording state and rationale for the pivot, the generation pipeline and the ontology work, followed by deployment and architecture guides in October; these were written precisely because context kept being lost between sessions and contributors. Earlier work has no such record. \\
     Team member unavailability during examinations & Partly & Subsystem boundaries chosen so that no single absence blocked others. \\
     Secret leakage into a public repository & No & Credentials confined to a git-ignored environment file from the first commit that needed one; never committed. \\
     \bottomrule
@@ -91,54 +95,91 @@ instructive.
 
 The project was built entirely on free tiers and hardware the team already
 owned; direct monetary expenditure was zero. That is not the same as costless,
-so \Cref{tab:budget} itemises both the actual outlay and the notional value of
-what was consumed, and \Cref{tab:opex} models what a real deployment would cost.
+so \Cref{tab:budget} itemises, for every resource, both the actual outlay and
+its \emph{notional} cost --- what the same resource would have cost had it been
+paid for at the market prices cited. \Cref{tab:opex} then models what a real
+deployment would cost. All amounts are in Bangladeshi taka at the Bangladesh
+Bank rate of BDT 124.75 per US dollar on 26 November 2026 \cite{bbfx2026}.
 
 \begin{table}[htbp]
+  \singlespacing
   \centering
-  \caption{Development resources: actual and notional cost}
+  \caption{Development resources: actual and notional cost (BDT)}
   \label{tab:budget}
-  \begin{tabularx}{\textwidth}{YY>{\raggedleft\arraybackslash}p{0.18\textwidth}}
+  \begin{tabularx}{\textwidth}{>{\hsize=0.6\hsize}Y>{\hsize=1.4\hsize}Y>{\raggedleft\arraybackslash}p{14mm}>{\raggedleft\arraybackslash}p{17mm}}
     \toprule
-    Resource & Basis & Actual cost \\
+    Resource & Basis of the notional figure & Actual & Notional \\
     \midrule
-    Engineering effort & 5 students, one academic session, part-time alongside coursework & BDT 0 (in kind) \\
-    Development hardware & Personal laptops, CPU only, no GPU purchased & BDT 0 (owned) \\
-    Database and hosting & Supabase free tier & BDT 0 \\
-    Model API for generation & Gemini free-tier keys, pooled across accounts to raise the rate ceiling & BDT 0 \\
-    Embedding model & Open-weight multilingual model, run locally & BDT 0 \\
-    Source content & Textbooks and question banks already owned by team members & BDT 0 \\
-    Version control and CI & GitHub free tier & BDT 0 \\
+    Engineering effort & 5 members $\times$ 8\,h/week $\times$ 26 weeks $= 1{,}040$ person-hours, priced at a junior software engineer's salary of BDT 35{,}000/month (176\,h) \cite{tahanima2026salary,payscale2023salary} & 0 & 206{,}800 \\
+    Development hardware & Five owned CPU-only laptops; straight-line depreciation of an assumed BDT 80{,}000 laptop over 36 months, for 6 months, 25\% attributed to the project & 0 & 16{,}700 \\
+    Database and hosting & Supabase free tier for six months, priced as the Pro plan (USD 25/month) \cite{supabase2026pricing}; one month of the API host at USD 7 \cite{render2026pricing} & 0 & 19{,}600 \\
+    Model API for generation and verification & An estimated 12{,}708 generation calls (one per specification attempted in either ontology) and 2{,}326 batched verification calls, about 68\,M input and 12\,M output tokens, at paid list prices \cite{gemini2026pricing}; the method is given below & 0 & 6{,}000 \\
+    Embedding model & Open-weight model run locally on owned hardware & 0 & 0 \\
+    Source content & Six printed question banks already owned, at an assumed BDT 600 each & 0 & 3{,}600 \\
+    Version control and continuous integration & GitHub free tier; the Actions workflow uses only free minutes & 0 & 0 \\
     \midrule
-    \textbf{Total direct expenditure} & & \textbf{BDT 0} \\
+    \textbf{Total} & & \textbf{0} & \textbf{252{,}700} \\
     \bottomrule
   \end{tabularx}
 \end{table}
+
+\textbf{How the notional figures were derived.} Engineering effort dominates at
+82\% of the total, and it is also the least certain figure: the team kept no
+timesheets, so 8 hours per member per week is an assumed average across a
+session in which effort was concentrated into the bursts of \Cref{fig:commits}.
+The salary is the midpoint of the BDT 30{,}000--40{,}000 monthly range given by
+two self-reported salary sources \cite{tahanima2026salary,payscale2023salary},
+neither of which is a formal survey. The model-API figure is the most carefully
+derived. The pipeline logged no token counts, so volume was reconstructed from
+measured sizes: a generation prompt is about 13{,}300 characters (the system
+prompt, the request template and five retrieved records of about 1{,}200
+characters each), a generated question about 1{,}700 characters, and a
+verification call carries eight questions. Converting at an assumed three
+characters per token for mixed Bangla, English and \LaTeX{} text, and pricing
+generation and verification at the list prices of the two models used, gives
+USD 48. A tokenizer twice as efficient or half as efficient moves this between
+BDT 4{,}500 and 9{,}000. Requests rejected by rate limiting are not billed and
+are excluded; the optical character recognition of the source books, whose page
+count was not recorded, is not included.
 
 The free tiers are a genuine constraint rather than a lucky break: the pipeline's
 key-pooling, adaptive backoff and resumable-progress design exist specifically
-because per-key rate limits, not money, were the scarce resource.
+because per-key rate limits, not money, were the scarce resource. The key
+pooling is also a compliance question, discussed in \Cref{sec:ip}.
 
 \begin{table}[htbp]
+  \singlespacing
   \centering
-  \caption{Indicative operating cost for a production deployment (order-of-magnitude estimate, not a quotation)}
+  \caption{Operating cost of a production deployment at pilot scale (BDT; list prices, not quotations)}
   \label{tab:opex}
-  \begin{tabularx}{\textwidth}{>{\hsize=0.8\hsize}Y>{\hsize=1.5\hsize}Y>{\hsize=0.7\hsize}Y}
+  \begin{tabularx}{\textwidth}{>{\hsize=0.75\hsize}Y>{\hsize=1.25\hsize}Y>{\raggedleft\arraybackslash}p{17mm}}
     \toprule
-    Item & Driver & Scale \\
+    Item & Basis & Amount \\
     \midrule
-    One-time question generation & $1{,}688$ skills $\times$ 6 Bloom levels $= 10{,}128$ specifications, each a generation call plus a share of a batched verification call & Dominant one-time cost \\
-    Managed database & Tens of MB of content; one row per learner per skill & Lowest paid tier adequate at pilot scale \\
-    Application hosting & One small always-on process; inference is constant-time per response & Smallest instance class \\
-    Content refresh & Regeneration only when the syllabus or ontology changes & Infrequent \\
-    Domain expert review & Chemist and physicist review of the ontology (\Cref{sec:eval-limits}) & The largest genuinely unavoidable human cost \\
+    \multicolumn{3}{@{}l}{\textit{Recurring, per month}} \\
+    Managed database & Supabase Pro, USD 25 \cite{supabase2026pricing}; content is tens of MB and learner data one row per learner per skill & 3{,}100 \\
+    API hosting & Smallest always-on Render instance (0.5 CPU, 512\,MB), USD 7 \cite{render2026pricing} & 900 \\
+    Client hosting & Vercel Pro, USD 20 per member, required because the free plan excludes commercial use \cite{vercel2026pricing,vercel2026terms} & 2{,}500 \\
+    \textbf{Total per month} & & \textbf{6{,}500} \\
+    \textbf{Total per year} & & \textbf{77{,}800} \\
+    \midrule
+    \multicolumn{3}{@{}l}{\textit{Recurring, per year}} \\
+    Maintenance & One quarter of a junior engineer (\Cref{tab:budget}) & 105{,}000 \\
+    \midrule
+    \multicolumn{3}{@{}l}{\textit{One-time}} \\
+    Domain expert review & Two reviewers $\times$ 40\,h at an assumed BDT 1{,}500/h, covering the ontology and a 373-question bank sample (\Cref{tab:engagement}) & 120{,}000 \\
+    Full regeneration of the bank & The API volume of \Cref{tab:budget} at paid prices, needed only when the syllabus or ontology changes & 6{,}000 \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-% TODO (optional): if you can get real BDT figures for the paid tiers you would
-% use, put them in Table 6.3 -- an examiner reads a costed table more
-% favourably than a qualitative one.
+Two limits on \Cref{tab:opex} should be read with it. It prices a pilot of up
+to a few thousand learners: the API keeps session state in process memory
+(\Cref{sec:deviations-session}), so it cannot yet be scaled by adding instances,
+and a larger deployment first needs that state moved to the database. And
+because inference is arithmetic rather than model calls, serving a learner
+generates no API cost at all --- the hosted model is used only offline, to build
+the bank.
 
 \subsection{Economic Analysis and Financial Prospecting}
 \label{sec:economics}
@@ -150,6 +191,51 @@ per learner is therefore close to zero, which is the necessary condition for any
 viable offering in this market, because \Cref{sec:market} established that
 individual willingness to pay for software is low even though willingness to pay
 for preparation is high.
+
+\textbf{Market size.} The figures of \Cref{sec:market} bound the market in two
+layers. The \emph{total} addressable population is the HSC cohort: 1{,}240{,}798
+candidates sat the 2026 examinations, of whom 279{,}237 registered in the
+science group in the nine general boards \cite{bss2026hsc,bss2026groups} --- the
+students for whom HSC Physics, Chemistry and Higher Mathematics practice is
+relevant at all. The \emph{serviceable} market is the engineering admission
+cohort, for which BUET's own applicant count is the best proxy because nearly
+every engineering aspirant applies there: about 26{,}000 applied for the
+2024--25 session \cite{digibangla2025buet}. This is the figure used below.
+
+\textbf{Break-even.} Against the costs of \Cref{tab:budget,tab:opex}, the
+annual fixed cost of running the system is BDT 224{,}900: the hosting of
+\Cref{tab:opex} (77{,}800), maintenance (105{,}000), and the one-time expert
+review and regeneration amortised over three years (42{,}000). The marginal cost
+of one more learner is effectively zero. \Cref{tab:breakeven} shows the number
+of paying learners needed per year to cover that fixed cost at three prices per
+admission season. The prices are assumptions for analysis, not
+market-tested: no willingness-to-pay data exists (\Cref{sec:market}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Break-even and three-year return at assumed prices}
+  \label{tab:breakeven}
+  \begin{tabular}{rrrr}
+    \toprule
+    Price per learner & Learners to & Share of the & Three-year return \\
+    per season (BDT) & break even & 26{,}000 cohort & at 5\% / 10\% share \\
+    \midrule
+    100 & 2{,}249 & 8.6\% & $-58\%$ / $-16\%$ \\
+    200 & 1{,}124 & 4.3\% & $-16\%$ / $+68\%$ \\
+    300 &   750 & 2.9\% & $+26\%$ / $+152\%$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The three-year return is computed against three years of fixed cost plus the
+notional development cost of \Cref{tab:budget} (BDT 252{,}700), so it asks
+whether the project would recover what it consumed, not only its running cost.
+At BDT 200 a season --- a third of the assumed price of one printed question
+bank in \Cref{tab:budget} --- the system breaks even on its running cost with about 1{,}100 paying learners, but
+recovers its development cost within three years only if it reaches around a
+tenth of the cohort. That is far below the 650{,}000 paying users reported by
+the largest local ed-tech platform \cite{ds2023tenms}, but that platform reached
+them with a content catalogue and brand this project does not have.
 
 Three revenue paths follow from that, in descending order of realism:
 
@@ -169,8 +255,9 @@ Three revenue paths follow from that, in descending order of realism:
 \end{enumerate}
 
 The honest financial reading is that this is not, in its current form, a
-business: it is a prototype whose economics work only after the one-time content
-cost is paid and whose evidence of efficacy --- the thing an institution would
+business: it is a prototype whose break-even point is modest in absolute terms
+but rests on prices no learner has been asked about, and whose evidence of
+efficacy --- the thing an institution would
 actually buy --- does not yet exist (\Cref{sec:eval-limits}). Establishing that
 evidence is a prerequisite for any of the three paths above, not a follow-on.
 
@@ -179,9 +266,10 @@ evidence is a prerequisite for any of the three paths above, not a follow-on.
 
 For the system to outlive the course, three things must be true. First, the
 knowledge structure must be maintainable by someone who is not the original
-team: this is addressed architecturally, since the ontology is compiled from a
-source file by a documented one-command build, with editorial decisions
-isolated in a single configuration file. Second, the content must be
+team: this is addressed architecturally, since the ontology is compiled from
+its source files by a documented one-command build, with catalogue decisions in
+a single configuration file and each editorial pass over skills and edges
+recorded as the script that applied it. Second, the content must be
 regenerable rather than hand-curated, which the pipeline provides. Third, the
 system must be transferable --- which is why the repository carries an
 operational guide and a chain of handover documents written for a reader with no
@@ -200,16 +288,16 @@ the expert review before any user-facing launch.
 \subsection{Participation and Contribution}
 \label{sec:participation}
 
-% TODO: This is the one section that cannot be written from the repository.
-% The table below records the subsystem ownership that IS visible in the git
-% history (119 commits, five contributors) -- map each row to the right member,
-% correct anything misattributed, and add each member's own account of
-% decision-making participation and on-time completion. An examiner will expect
-% names here, not roles alone.
+Each member's contribution is reported on three axes: the subsystem the
+member was allocated and is accountable for (\Cref{tab:contributions}); the
+work recorded under the member's name in version control
+(\Cref{tab:commit-share}); and the member's part in the project's
+decisions, with whether the member's deliverables arrived when the plan of
+\Cref{fig:gantt} needed them (the paragraphs that follow the tables).
 
 \begin{table}[htbp]
   \centering
-  \caption{Contribution by subsystem}
+  \caption{Allocated area by member (planned ownership; see \Cref{tab:commit-share} and the paragraphs below for the version-control record)}
   \label{tab:contributions}
   \begin{tabularx}{\textwidth}{>{\hsize=0.5\hsize}Y>{\hsize=0.6\hsize}Y>{\hsize=1.9\hsize}Y}
     \toprule
@@ -228,15 +316,109 @@ Ownership was primary rather than exclusive --- the ontology rebuild in
 particular drew in contributors from outside its owning area, because it sat on
 every other subsystem's critical path.
 
+\begin{table}[htbp]
+  \centering
+  \caption{Commits recorded per member, by month (the 142 commits of \Cref{fig:commits})}
+  \label{tab:commit-share}
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Member & April & July & September & October & Total \\
+    \midrule
+    Omar Abdur Razzaque     & 21 & 0 & 35 & 0 & 56 \\
+    Sayaad Muzahid Masfi    &  6 & 1 & 19 & 1 & 27 \\
+    Sakif Naieb Raiyan      & 12 & 0 & 11 & 1 & 24 \\
+    Aurchi Chowdhury        & 11 & 6 &  6 & 7 & 30 \\
+    Rubaiyat -E- Zaman      &  1 & 0 &  4 & 0 &  5 \\
+    \midrule
+    Total                   & 51 & 7 & 75 & 9 & 142 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\Cref{tab:commit-share} should be read with its limits stated. A commit records
+who pushed a change, not who did the work in it: much of the ontology
+extraction and the report was produced in long working sessions whose output was
+committed from one member's machine, pair work is credited to whoever pushed it,
+and some members pushed many small commits where others pushed few large ones.
+The counts are also inflated in two ways: 21 of the 142 commits are merges, and
+14 of the April commits are duplicates --- the same change recorded twice when
+history was re-imported. The table is therefore evidence of \emph{when} each
+member's work reached the shared repository, not a measure of its size. The
+allocation in \Cref{tab:contributions} records planned ownership, and the
+version-control record below differs from it for several items.
+
+\paragraph{Omar Abdur Razzaque (2105094).} \textit{Recorded in version control:}
+the repository's initial commit of the engine --- the BKT model, the Bloom
+bands, the mastery updater and the skill graph --- and the first server scaffold
+(5 April); in September, the replacement of local-model
+generation by a hosted-API pipeline with pooled keys (6 September) and the
+handover document recording that decision; the stricter answer-verification
+audit and the fixes to its hangs and thread leaks (7 September); adoption of the
+rebuilt ontology into the compiled catalogue and repointing of the generator at
+it (18 September); the one-command campaign runner and per-key exhaustion and
+retry handling (19--25 September); completion of the generation run and a
+revision of the evaluation chapter (28 September).
+\textit{Decisions:} \guidance{[To be confirmed by the member: which project
+decisions this member proposed, argued or took --- e.g.\ the switch from local
+inference to a hosted API, generate-then-verify with a second model --- and how.]}
+\textit{Timeliness:} \guidance{[To be confirmed: whether this member's
+deliverables met the dates of \Cref{fig:gantt}; any slip, its cause, and how it
+was absorbed.]}
+
+\paragraph{Sayaad Muzahid Masfi (2105066).} \textit{Recorded in version
+control:} the sign-up and sign-in pages and the client's API configuration in
+April; the first Chemistry ontology in July; in September, the client-side
+\LaTeX{} rendering fix and project documentation (6 September), the ontology
+handover that opened the full-corpus rebuild (11 September), the administrator
+statistics and export pages (19 September), a diagnostic fix (26 September),
+the figures of this report (28 September) and a revision of the interface
+design (29 September); and the drafting, assembly and submission of this report
+(September to 12 October).
+\textit{Decisions:} \guidance{[To be confirmed by the member.]}
+\textit{Timeliness:} \guidance{[To be confirmed by the member.]}
+
+\paragraph{Sakif Naieb Raiyan (2105065).} \textit{Recorded in version control:}
+the updated mastery policy and its specification document, the sign-up repair,
+and the first section-diagnostic flow in April; in September, the pivot from the
+earlier content domain to the admission-test syllabus --- corpus repair, the
+topic-code filter fix, the ontology compiler, the question loader and the
+handover notes (5 September) --- the completion of the full-corpus ontology and
+its structural validator (18 September), the consolidated record of every prompt
+the project used (20 September), and the learner-wide mastery page with its
+dependency map (30 September); and documentation clean-up with an example
+configuration file (12 October).
+\textit{Decisions:} \guidance{[To be confirmed by the member.]}
+\textit{Timeliness:} \guidance{[To be confirmed by the member.]}
+
+\paragraph{Aurchi Chowdhury (2105083).} \textit{Recorded in version control:}
+the client application and its mastery navigation and dependency-map views in
+April; the retrieval implementation and its merge into the main line in July;
+the first full-corpus ontology batch, Chemistry book~1 (11--12 September), and
+corrections to this report (28 September); and, in October, password
+authentication, the public deployment and its guide (9 October), and the
+repository's overview and architecture documents.
+\textit{Decisions:} \guidance{[To be confirmed by the member.]}
+\textit{Timeliness:} \guidance{[To be confirmed by the member.]}
+
+\paragraph{Rubaiyat -E- Zaman (2105104).} \textit{Recorded in version control:}
+the diagnostic module and its demonstration driver (5 April), the administrator
+ontology viewer and editor for the rebuilt 1{,}688-skill graph, with its API
+(19 September), and preparation for the defence (28 September).
+\textit{Decisions:} \guidance{[To be confirmed by the member.]}
+\textit{Timeliness:} \guidance{[To be confirmed by the member.]}
+
 \subsection{Collaboration and Conflict Resolution}
 \label{sec:collaboration}
 
-Collaboration was organised around the repository. Work proceeded on
-subsystem-aligned branches merged into a main line, so that the integration
-point was explicit and reviewable rather than continuous. The credential-free
-test harness served as the shared definition of ``not broken'': any contributor
-could run it in seconds before merging, which removed most integration
-disagreements by making them checkable rather than arguable.
+Collaboration was organised around the repository. Apart from one pull request
+in April, work reached the main line by direct pushes or by local merges from
+short-lived subsystem branches, with no review gate between them
+(\Cref{sec:implementation}). In the absence of review, and from September when
+it was written, the credential-free test harness served as the shared
+definition of ``not broken'': any contributor could run it in seconds before merging, which
+removed most integration disagreements by making them checkable rather than
+arguable --- though, being unenforced, it could not catch what a contributor
+forgot to run, which is the gap the continuous-integration workflow now closes.
 
 The substantive technical disagreements in the project were about the ontology
 --- specifically about granularity, since finer skills improve diagnosis but
@@ -259,8 +441,9 @@ Direction was distributed by subsystem rather than centralised: each area's
 owner set its technical direction and was accountable for it, with cross-cutting
 decisions --- the model family, the granularity target, the decision to rebuild
 --- taken jointly. The mechanism that kept direction coherent across a
-five-and-a-half-month project was documentary: each significant change was
-accompanied by a handover note recording not just what changed but why, so that
+six-month project was documentary: from September onward, each significant
+change was accompanied by a handover note recording not just what changed but
+why, so that
 a contributor returning to an area after weeks away, or a new contributor
 entering it, inherited the reasoning rather than only the code.
 
@@ -280,19 +463,58 @@ not be re-attempted by someone who had not seen the measurements.
 The project is multidisciplinary by construction: it required computer science
 (inference, graph algorithms, systems), educational psychology (knowledge
 tracing, Bloom's taxonomy, the zone of proximal development), and subject-matter
-expertise in three natural sciences at HSC level. The team's engagement outside
-its own discipline took three forms: reading and applying the education research
-literature rather than treating pedagogy as common sense; working directly with
-HSC Mathematics, Physics and Chemistry source material to build the ontology;
-and explicitly identifying the boundary of its own competence --- the decision to
-mark 32 graph fragments and a body of authored chemistry edges as requiring a
-chemist's and a physicist's review, rather than resolving them by a
-computer scientist's intuition, is the clearest example of recognising where
-another discipline's authority was needed.
+expertise in three natural sciences at HSC level.
 
-% TODO: if any teacher, domain expert, or student outside the team reviewed
-% content or tested the system, name that engagement here -- it strengthens this
-% indicator considerably and should also appear in the Acknowledgement.
+\textbf{What engagement did not happen.} It should be stated first and without
+qualification: the project did \emph{not} engage any person outside the team.
+No domain expert, teacher or coaching instructor reviewed the ontology or the
+question bank; no admission candidate used the system; and no other department
+was consulted. Every disciplinary input outside computer science came from
+published literature and from the source material itself.
+
+\textbf{What engagement did happen, and its limits.} Within those bounds the
+team worked across disciplines in three ways. First, the education research
+literature was applied as design input rather than background: the Bloom
+conditioning of guess and slip, the one-band-up selection rule and the
+knowledge-space framing of the diagnostic each come from it
+(\Cref{sec:literature}). Second, building the ontology meant working through
+all 4{,}474 records of HSC Mathematics, Physics and Chemistry material skill by
+skill, and deciding prerequisite relations within each science --- judgements
+of a subject teacher's kind, made by computer-science students. Third, the team
+drew on its own position as a recent cohort: all five members sat the BUET
+admission test themselves, which grounds the problem framing of
+\Cref{ch:problem} but is one cohort's experience, not evidence about the target
+population. The team also recognised where its competence ended: the 32
+disconnected graph fragments, the 352 hand-added Chemistry prerequisite edges
+and the authored foundation skills are marked as requiring a chemist's and a
+physicist's review rather than being resolved by a computer scientist's
+intuition (\Cref{sec:eval-limits}).
+
+\textbf{Consequence.} The absence of outside engagement is the main reason the
+evaluation in \Cref{ch:evaluation} is structural rather than empirical. The
+correctness of the subject matter in the graph, and of 12{,}223 generated
+questions, rests on the team and on a second language model, neither of which
+is a subject authority.
+
+\textbf{Planned engagement.} \Cref{tab:engagement} sets out the engagement the
+project needs before it is used by learners. Each item names the discipline, the
+question it answers and a size that makes the answer usable.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Planned multidisciplinary engagement}
+  \label{tab:engagement}
+  \begin{tabularx}{\textwidth}{>{\hsize=0.7\hsize}Y>{\hsize=1.15\hsize}Y>{\hsize=1.15\hsize}Y}
+    \toprule
+    Who & Question to be answered & Scope \\
+    \midrule
+    HSC Chemistry and Physics teachers, or faculty of the corresponding BUET departments & Are the prerequisite edges and the authored foundation skills correct? & The 32 fragments, the 352 hand-added Chemistry edges and the authored skills; every edge rejected or reversed is fed back through the validator \\
+    The same reviewers & What fraction of the question bank is wrong or ambiguous? & A random sample of 373 questions, which estimates the bank's error rate to within $\pm5$ percentage points at 95\% confidence for a bank of 12{,}223 \\
+    Admission candidates & Can the target users complete a diagnostic and a practice session unaided, and do they trust the diagnosis? & Moderated usability sessions with 5--8 candidates, then the structured user survey of \Cref{sec:market} \\
+    Education researchers & How should efficacy be measured without harming participants in a high-stakes year? & Design of the controlled study listed in \Cref{sec:future}, including consent and ethical review \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
 \section{Impact on Society}
 \label{sec:society}
@@ -336,9 +558,13 @@ mathematical vocabulary is Bangla.
 
 \textbf{Legal.} Two obligations govern deployment: personal data of a
 predominantly under-20 user base, and copyright in source material. Both are
-addressed in \Cref{sec:standards}; the current prototype's lack of
-authentication means it is not yet lawful to deploy publicly with real learner
-data, which is stated as a blocking condition rather than a limitation.
+addressed in \Cref{sec:standards}. The deployed prototype now authenticates
+learners, but it offers no account deletion, no privacy notice and no consent
+process suited to minors, and every page loads fonts --- and the mastery page
+loads scripts --- from third-party servers, which therefore receive learners' IP
+addresses. Until these are addressed it is not lawful to use it with real
+learner data, which is stated as a blocking condition rather than a
+limitation.
 
 \section{Environmental Impact and Life Cycle Sustainability}
 \label{sec:sustainability}
@@ -353,7 +579,7 @@ reduced energy consumption.
 language model inference carries a real energy and water footprint in the
 provider's data centre, and the specification space at rebuild scale is 10{,}128
 generation calls plus batched verification. Three design choices reduce it, all
-originally made for cost or throughput reasons: verification uses a smaller
+originally made for cost or throughput reasons: verification uses a cheaper
 model than generation; verification calls are batched across several
 specifications; and progress is checkpointed so an interrupted run resumes
 rather than restarting. A fourth mitigation is intrinsic --- generation is a
@@ -364,9 +590,11 @@ thereafter.
 database; inference per response is arithmetic, not model inference. The system
 does no work while a learner is reading a question.
 
-\textbf{Retirement.} Two obligations. Learner data must be deletable, which the
-schema supports through cascading deletion from the learner record, and which a
-production deployment should expose as an explicit account-deletion path. The
+\textbf{Retirement.} Two obligations. Learner data must be deletable. On the
+server the schema supports this through cascading deletion from the learner
+record, which a production deployment should expose as an explicit
+account-deletion path; in the browser, a per-device study-time tally kept in
+local storage is not cleared on sign-out and would need clearing too. The
 generated question bank and ontology are the project's durable artefacts and are
 worth preserving beyond the system itself --- as a syllabus-aligned skill graph
 they have value independent of this application, and releasing them rather than
@@ -394,7 +622,10 @@ not resolved in the current system. Offline capability and low-bandwidth
 operation are the honest mitigations, and neither is implemented.
 
 \textbf{Disability.} Mathematics is rendered as accessible markup rather than as
-images, and controls are keyboard-operable, but no formal accessibility audit
+images, and most controls, including the answer options, are native buttons and
+links that work from the keyboard. The mastery graph is the exception: its
+nodes, and the prerequisite links in its detail panel, respond only to a pointer.
+No formal accessibility audit
 against WCAG AA \cite{wcag21} was performed and no screen-reader testing was
 done. Stating this as an outstanding gap is more useful than claiming compliance
 that has not been verified.
@@ -433,19 +664,95 @@ The original contribution claimed is the composition --- Bloom-conditioned BKT
 with ancestor pull-up and conjunctive gating over a syllabus-derived graph --- not
 its components.
 
-\textbf{Third-party software.} All third-party components are open-source under
-permissive licences and are used as dependencies rather than copied into the
-codebase: FastAPI, Uvicorn, Pydantic (backend); React, Vite, Tailwind CSS,
-KaTeX, Lucide (frontend); sentence-transformers and NumPy (pipeline); PostgreSQL
-via Supabase. Their licences are carried in the dependency manifests.
-% TODO: if the department requires an explicit licence table, expand this into
-% one listing each package and its licence (MIT / Apache-2.0 / BSD).
+\textbf{Third-party software and models.} Every third-party component is used
+as a dependency or a remote service, never copied into the codebase; the
+learner's mastery map and the interface fonts are fetched from public content
+delivery networks when a page loads.
+\Cref{tab:licences} names each one with its licence, read from the installed
+package's own metadata or, for the model and the services, from the provider's
+published terms. Every software licence in the table permits use, modification
+and redistribution, including commercial use, provided the copyright and
+licence notices are kept. The exception is GSAP, which is free for commercial
+use but proprietary, not open source: its licence keeps the code the property of
+its owner and forbids use in competing visual animation tools
+\cite{gsap2025license}. ATLAS uses it only for interface animation, and replacing
+it would affect nothing else in the system.
 
-\textbf{Source content.} The corpus is drawn from copyrighted HSC textbooks and
-published question banks. It is used as a private retrieval and grounding
-corpus; it is not redistributed, is excluded from distributable artefacts, and
-generated items are new text rather than reproductions. Any public deployment
-would require this position to be reviewed with the rights holders.
+\begin{table}[htbp]
+  \singlespacing
+  \centering
+  \caption{Third-party components and their licences}
+  \label{tab:licences}
+  \small
+  \begin{tabularx}{\textwidth}{>{\hsize=0.5\hsize}Y>{\hsize=1.7\hsize}Y>{\hsize=0.8\hsize}Y}
+    \toprule
+    Part & Component (version used) & Licence \\
+    \midrule
+    API & FastAPI 0.141, Pydantic 2.13, Supabase client 2.31, PyJWT 2.13 & MIT \\
+        & Uvicorn 0.52, Starlette 1.6, python-dotenv 1.2, HTTPX 0.28 & BSD-3-Clause \\
+    Client & React 18.3, React Router 7.13, Vite 5.4, Tailwind CSS 3.4, KaTeX 0.16, Cytoscape.js 3.34 and its dagre layout 4.0 (administrator graph), three.js 0.169, React Three Fiber 8.17, Lenis 1.3, PostCSS, Autoprefixer, ESLint & MIT \\
+           & Lucide icons 0.564 & ISC \\
+           & GSAP 3.13 and its React adapter & GSAP Standard ``No Charge'' licence (proprietary freeware) \cite{gsap2025license} \\
+    Client, loaded at run time & Cytoscape.js 3.26, dagre 0.8.5 and cytoscape-dagre 2.5 for the learner's mastery map, from public CDNs & MIT \\
+           & Fraunces, Plus Jakarta Sans, Noto Sans and Noto Serif Bengali, from Google Fonts & SIL Open Font Licence 1.1 \\
+    Pipeline & sentence-transformers 6.0, PyTorch 2.14, Hugging Face Transformers 5.16, Requests 2.34, Google Gen AI SDK (scanned-book recognition notebook) & Apache-2.0 (PyTorch: BSD-3-Clause, with bundled third-party components under their own licences) \\
+             & NumPy 2.5 & BSD-3-Clause \\
+             & tqdm 4.70 & MPL-2.0 and MIT \\
+    Model & \texttt{paraphrase-multilingual-MiniLM-L12-v2} embedding model \cite{reimers2019sentence} & Apache-2.0 \cite{minilm2026card} \\
+    Services & Gemini API (generation, verification, and recognition of the scanned books) & Google APIs Terms of Service and Gemini API Additional Terms \cite{googleapi2021terms,gemini2026terms} \\
+             & Supabase, Render, Vercel, GitHub & Each provider's terms of service \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\textbf{The Gemini API terms.} The hosted model is the one component used under
+service terms rather than a software licence, and four of its clauses bear
+directly on this project \cite{gemini2026terms,googleapi2021terms}.
+\begin{itemize}
+  \item \textbf{Ownership of output.} Google ``won't claim ownership'' over
+    generated content, but reserves the right to generate the same or similar
+    content for others. The question bank can therefore be used and published
+    by the project, but it is not exclusive to it.
+  \item \textbf{Use of submitted content.} The project used the free tier.
+    Under its terms, Google uses the content submitted and the responses
+    generated ``to provide, improve, and develop'' its products, and human
+    reviewers may read them. Every generation prompt carried five records of
+    the copyrighted source corpus, and the source books were converted to text
+    by sending their scanned pages to the same service. The corpus was therefore
+    shared with a third party under terms that let that party reuse it ---
+    which the project's earlier description of the corpus as never leaving the
+    build environment did not acknowledge. A production run should use the paid
+    tier, under which prompts and responses are not used to improve Google's
+    products.
+  \item \textbf{Rate limits.} The Google APIs Terms require a developer to
+    agree to, and ``not attempt to circumvent'', the limits documented for each
+    API, and to obtain Google's consent to exceed them. The pipeline spread its
+    requests across up to 19 free-tier keys precisely to raise the effective rate
+    ceiling. The terms do not address pooled keys explicitly, but the practice
+    sits uneasily with that clause, and it is recorded here as a compliance risk
+    rather than defended. A production run should use a single billed project
+    with a negotiated quota.
+  \item \textbf{Age.} The terms require the developer to be at least 18, and
+    forbid using the service as part of an application ``directed towards or
+    \ldots likely to be accessed by'' people under 18. ATLAS's users are
+    17--19 years old. The deployed application does not call the Gemini API ---
+    the model is used only offline, to build the bank --- so the restriction is
+    not engaged today, but it rules out any future feature that would call the
+    model on a learner's behalf, such as on-demand explanations, under these
+    terms.
+\end{itemize}
+
+\textbf{Source content.} The corpus is drawn from six copyrighted HSC question
+banks. It is used as a retrieval and grounding corpus, and generated items are
+new text rather than reproductions. Two facts qualify that position. The
+recognised text of all six books, and a parsed copy of it, are committed to the
+project's version-control repository, so the repository is itself a copy of the
+corpus. \guidance{[To be confirmed by the team: whether the GitHub repository is
+private. If it is public, state that the corpus has been published, and remove
+it from the repository and its history.]} And, as stated above, excerpts were
+sent to a third-party model service under terms that permit their reuse. Any
+public deployment would require this position to be reviewed with the rights
+holders.
 
 \textbf{Generative AI disclosure.} Generative AI was used substantively in this
 project and is disclosed accordingly:

@@ -168,18 +168,65 @@ classes; sit periodic mock tests that return a rank and a score. The gap this
 leaves is diagnostic, not informational --- students do not lack content, they
 lack a reliable answer to ``what should I study next?''
 
-\textbf{Demand characteristics.} Willingness to spend on preparation is
-demonstrably high, since coaching enrolment is close to universal among serious
-candidates, but willingness to spend on \emph{software} is low; the realistic
-price point for a digital tool is at or near zero for the student, with revenue
-arriving through institutions if at all (\Cref{sec:economics}).
+\textbf{Market size, from published data.} The relevant populations can be
+sized from public figures, although the project collected none of its own
+(\Cref{tab:market}). The outer bound is the HSC cohort; the serviceable market
+is the engineering admission cohort, for which BUET's applicant count is the
+best single proxy because nearly every engineering aspirant applies there.
 
-\textbf{Evidence and its limits.} The characterisation above is grounded in the
-team's direct familiarity with the examination and an informal survey of
-available platforms and printed material. It is \emph{not} grounded in a
-structured survey of prospective users with a defined sample; no such study was
-conducted. This is a genuine weakness of the project's user research, stated
-here rather than obscured, and \Cref{sec:conclusion} lists it as future work.
+\begin{table}[htbp]
+  \singlespacing
+  \centering
+  \caption{Market size and demand indicators from published sources}
+  \label{tab:market}
+  \small
+  \begin{tabularx}{\textwidth}{>{\hsize=1.25\hsize}Y>{\hsize=0.45\hsize}Y>{\hsize=1.3\hsize}Y}
+    \toprule
+    Indicator & Figure & Source and caveat \\
+    \midrule
+    HSC and equivalent candidates, 2026 & 1{,}240{,}798 & State news agency \cite{bss2026hsc} \\
+    Science-group registrations, nine general boards, 2026 & 279{,}237 & \cite{bss2026groups}; excludes the madrasah and technical boards \\
+    Applications to BUET, 2024--25 & $\approx$26{,}000 & \cite{digibangla2025buet}; the serviceable market used in \Cref{sec:economics} \\
+    Secondary students using private tutors or coaching, 2023 & over 75\% & National survey of 7{,}225 students in classes 5--9 \cite{tbs2024campe}; not HSC students \\
+    Share of household education spending on coaching and tutors & $\approx$29\% & National household survey, 2014 \cite{dt2018coaching}; dated \\
+    10 Minute School monthly active learners; paid users to date & 3.2\,million; 650{,}000 & Company-reported, 2023 \cite{ds2023tenms} \\
+    Shikho users & 350{,}000 & Company-reported, 2022 \cite{ds2022shikho} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+No rigorous published estimate of the coaching or ed-tech market in taka was
+found; the figures that circulate are attributed quotations or founders'
+projections, and are not used here.
+
+\textbf{Demand characteristics.} Willingness to spend on preparation is
+demonstrably high: more than three quarters of secondary students pay for
+tutoring or coaching (\Cref{tab:market}). Willingness to spend on
+\emph{software} is less certain. The largest local platform reports paid users
+to date numbering about a fifth of its monthly active learners
+(\Cref{tab:market}). The two figures measure different things, but together
+they show that students will pay for digital preparation, at prices set against
+a large free catalogue. The realistic price point for a diagnostic tool is
+therefore low for the student, with revenue arriving through institutions if at
+all (\Cref{sec:economics}).
+
+\textbf{Evidence and its limits.} The figures above size the market; they do not
+establish what this market needs from a diagnostic tool. On that question the
+characterisation in this section rests on the team's own experience --- all
+five members sat the BUET admission test --- and on an informal survey of
+available platforms and printed material. No survey, interview or usability
+session with prospective users was conducted. This is a genuine weakness of the
+project's user research, stated here rather than obscured.
+
+\textbf{Planned user research.} The study that would close the gap is defined
+here so that it can be run as specified. Its population is the engineering
+admission cohort. A sample of 379 respondents estimates any proportion in a
+cohort of 26{,}000 to within $\pm5$ percentage points at 95\% confidence. It
+should establish how candidates currently decide what to study next, whether a
+per-skill diagnosis would change that decision, what they would pay for it, and
+how long a diagnostic they would sit before practising. Moderated sessions with
+5--8 candidates using the deployed system should come first, so that the survey
+asks about a system its respondents can picture (\Cref{tab:engagement}).
 % TODO (optional but recommended): if the team can run even a small structured
 % survey of 30--50 candidates before submission, replace the paragraph above
 % with real figures -- it converts the weakest section of this chapter into a
@@ -189,8 +236,8 @@ here rather than obscured, and \Cref{sec:conclusion} lists it as future work.
 \label{sec:feasibility}
 
 \textbf{Technical.} Feasible, and demonstrated. The inference model is
-computationally trivial (a constant-time update per response plus an ancestor
-traversal bounded by graph depth, measured at 9). The content pipeline was the
+computationally trivial (a constant-time update per response plus a traversal
+of the answered skill's ancestors, at most 15 skills in a graph of depth 9). The content pipeline was the
 real technical risk: it depends on a large language model producing correct
 Bangla mathematical content at scale. That risk was retired empirically --- an
 initial attempt using local models on CPU hardware proved infeasible on
@@ -205,8 +252,9 @@ free tiers extend to production; \Cref{sec:economics} models the real operating
 cost.
 
 \textbf{Operational.} The adoption question is the binding one. The system asks
-a student to answer a diagnostic of up to 30 questions (sized to the section,
-between 5 and 30) before it gives them anything,
+a student to answer a diagnostic of up to 30 questions (one per skill in the
+section, capped at 30; 43 of the 51 sections have fewer than 30 skills) before
+it gives them anything,
 which is a real cost to a user under time pressure who is accustomed to
 immediate practice. Mitigation is to make the diagnostic itself feel like
 practice --- it serves genuine past-paper-style questions, not artificial
@@ -214,7 +262,7 @@ calibration items.
 
 \textbf{Legal and regulatory.} Feasible with attention. The system stores
 learner performance data, which is personal data; the source content is drawn
-from copyrighted textbooks and question banks, which constrains redistribution.
+from copyrighted question banks, which constrains redistribution.
 Both are addressed in \Cref{sec:standards} and \Cref{sec:ip}.
 
 \textbf{Conclusion.} The project is feasible, and the principal assumption it

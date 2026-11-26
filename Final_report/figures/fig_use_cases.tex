@@ -26,6 +26,7 @@
     \draw[dashed, ->, inkSecondary] (x2) -- node[lbl, below]{\tiny\guillemotleft extend\guillemotright} (u4);
     % admin use cases
     \node[uc] (a1) at (3.6,2.7) {Curate the skill graph\\{\tiny FR15}};
+    \node[uc] (a0) at (3.6,1.55) {Sign in (account provisioned,\\not self-registered) {\tiny FR1}};
     \node[uc] (a2) at (3.6,-2.45) {View cohort statistics\\{\tiny FR16}};
     \node[uc] (a3) at (3.6,-3.75) {Export performance data\\{\tiny FR16}};
     % actors
@@ -34,7 +35,7 @@
     \pic at (8.0,-0.4) {actor};
     \node[font=\scriptsize, text=inkPrimary] (A) at (8.0,-1.05) {Administrator};
     \foreach \u in {u1,u2,u3,u4,u5,u6,u7} \draw[inkMuted] (-4.1,-0.1) -- (\u.west);
-    \foreach \u in {a1,a2,a3} \draw[inkMuted] (7.7,-0.1) -- (\u.east);
+    \foreach \u in {a0,a1,a2,a3} \draw[inkMuted] (7.7,-0.1) -- (\u.east);
   \end{tikzpicture}
   \caption[Use cases mapped to functional requirements]{Use cases, labelled with the functional requirements of
     \Cref{tab:functional} they realise. The shaded cases are not requested by

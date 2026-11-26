@@ -54,7 +54,10 @@ Gate and objective
 
 Session initialization
 - DiagnosticSession is created with stop_threshold=0.0 (no early stop by untested-fraction rule).
-- Depth-based priors are initialized internally by DiagnosticSession.
+- Each skill starts at the learner's stored user_skill mastery where one exists.
+- Only skills with no stored value get the depth-based prior (70% at roots, falling
+  linearly to 20% at the deepest skills), set internally by DiagnosticSession.
+- Seeded values are not written back to the database; only answered evidence is.
 
 Skill selection inside DiagnosticSession
 - Uses balanced-volume heuristic over untested skills:
@@ -92,7 +95,17 @@ Nearby Bloom labels ordering
 Answer update behavior
 - Uses MasteryUpdater with mode=DIAGNOSE.
 - /diagnostic/{session_id}/answer updates mastery and increments answered count.
-- /diagnostic/{session_id}/next performs the next-question search (one-by-one flow).
+- /diagnostic/start performs the first search and returns question 1;
+  /diagnostic/{session_id}/next performs each later search (one-by-one flow).
+
+Question delivery (diagnostic and topic practice)
+- Options are shuffled and relabelled A-D when a question is first served, unless an
+  option refers to another by letter or position (e.g. "all of the above").
+- The served payload carries only each option's label and text; explanations and
+  missing-prerequisite tags are returned only with the graded result.
+- The answer is graded against the label the learner saw.
+- DEMO_SHOW_ANSWERS=1 (demonstration only; "0" in render.yaml) adds is_correct to
+  each served option.
 
 Diagnostic random/profiling mode (non-default)
 - If DIAGNOSTIC_RANDOM_SELECTION=true:
@@ -116,8 +129,7 @@ Start skill (ZPD policy)
 - If all topic skills are already >= 95%, topic practice returns completed immediately.
 
 Traversal policy
-- Build reduced DAG from skills belonging to the selected topic (within section scope).
-- Use global DAG topological order filtered to topic skills.
+- Use global DAG topological order filtered to topic skills (no separate sub-DAG is built).
 - Rotate traversal so start skill is first.
 - Traverse cyclically from pointer, but skip:
    - skills already >= 95%,
@@ -138,13 +150,15 @@ Completion policy
 ==================================================
 
 Trigger rules
+- Rules are evaluated only after a wrong topic-mode answer whose chosen option carries
+  missing-prerequisite tags, and only while no spillover is already active.
 - Spillover activates if either:
 
    Rule A
    - In last 5 topic attempts, there are >= 3 wrong attempts where the same missing prerequisite skill is indicated by selected wrong options.
 
    Rule B
-   - Rolling topic accuracy over last 8 topic attempts is < 40%,
+   - The 8-attempt window is full and rolling topic accuracy over it is < 40%,
    - and at least one candidate missing prerequisite has p_learned < 0.60.
    - The weakest such prerequisite is selected.
 
@@ -205,18 +219,26 @@ Instrumentation coverage
 
 - The platform targets engineering university admission tests (BUET/KUET/RUET/CUET
   and similar), covering Mathematics, Physics and Chemistry.
-- Ontology: 430 skills across 66 canonical topics, 471 prerequisite edges, max depth 7.
-  Built from Backend/tree_data/ontology_source/ by build_from_ontology.py.
-- Catalog: one course per subject, 20 sections total.
+- Ontology: 1,688 skills across 183 syllabus topics; 1,743 prerequisite edges in the
+  source, 1,683 after transitive reduction; max depth 9; 87 connected components
+  (largest 482); no isolated skills.
+  Built from Ontology/full_corpus_rebuild/ by
+  build_from_ontology.py --source-dir Ontology/full_corpus_rebuild (without
+  --source-dir the compiler still reads the superseded 430-skill legacy ontology in
+  Backend/tree_data/ontology_source/).
+- Catalog: one course per subject (3 courses), 51 sections total, all enabled.
 - The earlier BCS arithmetic ontology and its question bank have been removed.
 
 ==================================================
-10) Known Content Gap
+10) Content Gap (largely closed)
 ==================================================
 
 - The source ontology assigns ONE Bloom level per skill (mostly Apply). Both the
   diagnostic and topic practice request a question one Bloom level ABOVE the learner's
-  current band, so a single-level question bank leaves that ladder with nothing to
-  climb and the nearby-Bloom fallback becomes the normal path.
-- data-gen generates across all six Bloom levels (rag/config.EXPAND_ALL_BLOOM_LEVELS)
-  to close this. Until that bank is generated and loaded, Bloom conditioning is weak.
+  current band, so a single-level question bank would leave that ladder with nothing
+  to climb and make the nearby-Bloom fallback the normal path.
+- data-gen generates across all six Bloom levels (rag/config.EXPAND_ALL_BLOOM_LEVELS).
+  The generation run covers 9,535 of the 10,128 (skill, Bloom level) specifications
+  (94%) in its output file; the database measured on 2026-09-28 held 89%. Where a
+  requested level has no question, the nearby-Bloom fallback still applies, and the
+  answer is scored with the requested level's guess/slip, not the served item's.

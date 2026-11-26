@@ -27,8 +27,9 @@ Diagnostic flow
 
 2.  SELECT SKILL
     Among the untested skills in scope (candidate_skill_ids, e.g. one
-    section), pick the one whose count of unknown in-scope ancestors and
-    descendants is most balanced.
+    section), pick the one maximising (A + D + 1) / (1 + |A − D|), where A and
+    D count its untested in-scope ancestors and descendants: many unknown
+    relatives, evenly balanced.
 
 3.  SELECT BLOOM LEVEL
     Derive the skill's current Bloom level from p_learned × 100, then
@@ -248,7 +249,8 @@ class DiagnosticSession:
     def _select_skill(self) -> str:
         """
         Pick the untested skill that best splits the remaining unknown set.
-        Maximises 1 / (1 + |unknown_ancestors − unknown_descendants|).
+        Maximises (unknown_ancestors + unknown_descendants + 1)
+                  / (1 + |unknown_ancestors − unknown_descendants|).
         """
         # Sorted so ties break the same way in every process; iterating a set
         # of strings follows per-process hash randomisation.
@@ -268,7 +270,6 @@ class DiagnosticSession:
                 1 for s in self.skill_tree.get_all_descendants(sid)
                 if self.tested.get(s.skill_id) is False
             )
-            # score = 1.0 / (1.0 + abs(unknown_anc - unknown_desc)) 
             # The "Balanced Volume" heuristic
             # Adding 1 to the numerator ensures nodes with 0 relatives 
             # still have a positive score.

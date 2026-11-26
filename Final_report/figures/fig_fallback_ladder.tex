@@ -12,7 +12,7 @@
       distance, lowest mastery first};
     \node[ask, below=of t2] (q3) {found?};
     \node[term, below=of q3, fill=gray!8] (skip) {mark $s$ tested, move to the next skill (never stall)};
-    \node[procHi, text width=40mm, font=\small] (serve) at ($(q2)+(64mm,0)$) {shuffle and relabel\\the options, withhold\\explanations and tags,\\serve the question};
+    \node[procHi, text width=40mm, font=\small] (serve) at ($(q2)+(64mm,0)$) {shuffle and relabel\\the options (unless they\\refer to one another),\\withhold explanations\\and tags, serve};
     \foreach \a/\b in {in/t1, t1/q1, q1/t1b, t1b/q2, q2/t2, t2/q3, q3/skip}
       \draw[flow] (\a) -- node[lbl, right=1pt, pos=0.45]{} (\b);
     \node[lbl, right=1pt] at ($(q1.south)!0.5!(t1b.north)$) {no};

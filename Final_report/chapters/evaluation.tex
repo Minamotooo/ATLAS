@@ -50,20 +50,23 @@ gate to do anything?
 \textbf{Method.} Structural analysis of the 430-skill graph: skills per topic,
 syllabus coverage, and the fraction of skills with no prerequisite edge at all.
 
-\textbf{Findings.} Two deficits, both fatal to the gate. The graph averaged
-fewer than four skills per topic, and a topic holding three skills cannot
+\textbf{Findings.} Two deficits. The graph's 115 topic codes held on average
+fewer than four skills each (3.7), and a topic holding three skills cannot
 localise a failure \emph{within} itself --- which is the system's entire
-purpose. And a substantial fraction of skills had no incoming edge at all; a
-gate with no parents to test degenerates to the ungated case, so for those
-skills \Cref{eq:gating} was doing nothing.
+purpose. And the graph was drawn from a sample of the corpus in a topic
+vocabulary of its own, so large parts of the syllabus had no skills at all. A
+third weakness is shared with the rebuild rather than fixed by it: one skill in
+seven (61 of 430) had no prerequisite, and a gate with no parents to test
+degenerates to the ungated case, so for those skills \Cref{eq:gating} does
+nothing. The rebuild reduces that share only to one in nine (190 of 1{,}688);
+root skills are inherent in a prerequisite graph.
 
-Note that the binding measure here is coverage and connectedness, not the raw
-edges-per-skill ratio. That ratio is similar before and after the rebuild
-(1.1 against 1.03), and deliberately so: the rebuild added roughly four times
-as many skills, so holding the ratio while eliminating isolated skills entirely
-means the edges are distributed across the graph rather than concentrated in a
-few dense topics. A higher ratio achieved by piling edges onto already-connected
-skills would not have fixed either deficit above.
+Note that the binding measure here is coverage, not the edges-per-skill ratio.
+That ratio is similar before and after the rebuild --- 1.10 against 1.00 after
+transitive reduction --- and neither graph had a skill with no edge at all. The
+rebuild added roughly four times as many skills and connected every one of them,
+so the edges are spread across the whole syllabus rather than concentrated in
+the sampled part of it.
 
 \textbf{Conclusion.} The ontology, not the engine, was the binding constraint.
 This motivated the full-corpus rebuild (\Cref{sec:ontology-rebuild}), which
@@ -154,24 +157,27 @@ Investigations 3 and 4 side by side.
 
 \subsection{Setup and acceptance criteria}
 
-The engine is evaluated by an automated end-to-end harness that runs the real
-diagnostic, mastery-update, topic-practice and spillover code paths against an
-in-memory stand-in for the database, seeded with a synthetic learner and a
-question bank drawn from the compiled ontology. It requires no credentials and
+The engine is evaluated by an automated end-to-end harness
+(\path{Backend/smoke_test_engine.py}) that runs the real diagnostic,
+mastery-update, topic-practice and spillover code paths against an in-memory
+stand-in for the database, seeded with synthetic learners and a question bank
+drawn from the compiled ontology. It also drives the application's
+authentication and access-control layer over HTTP with an in-process client. It requires no credentials and
 no network, which is what makes it runnable by any developer before a merge.
 Acceptance is binary per check: all checks must pass. Its stand-in database
 truncates every response at 1{,}000 rows, as the hosted one does, so that an
 unpaged read fails in the harness rather than only in production
 (\Cref{sec:revisions-rowcap}).
 
-A second, live check (\Cref{sec:live-check}) runs the same flows through the
+A second, live check (\Cref{sec:live-check}) ran the same flows through the
 HTTP interface against the production question bank, in every section.
 
 \subsection{Results}
 
-The harness reports \textbf{29 checks passed, 0 failed}, reproduced on the
-current tree against the adopted 1{,}688-skill ontology. \Cref{tab:smoke} lists
-what each check establishes.
+The harness reports \textbf{54 checks passed, 0 failed} on the current tree
+against the adopted 1{,}688-skill ontology: 30 engine checks and 24
+authentication and access-control checks. \Cref{tab:smoke} lists what each
+group of checks establishes.
 
 One property of the harness should be read before its results are interpreted.
 It selects a section automatically and sizes the diagnostic to that section's
@@ -181,9 +187,12 @@ establish that each mechanism \emph{runs and holds its invariants}; they are not
 a measurement of how far evidence propagates in a large section, which would
 require a section with real depth and a populated question bank. The propagation
 guarantee is carried by the invariant checks, not by counting how many skills
-moved. Two synthetic learners are used: one answers every diagnostic question
-correctly, for the global ordering check; the other alternates right and wrong,
-so that topic practice has unmastered skills to work on and spillover can fire.
+moved. Two synthetic learners drive the engine checks: one answers every
+diagnostic question correctly, for the global ordering check; the other
+alternates right and wrong, so that topic practice has unmastered skills to
+work on and spillover can fire. The authentication checks create further
+accounts over HTTP, including an administrator and an account from before
+passwords existed.
 
 \setlength{\LTcapwidth}{\textwidth}
 \begingroup
@@ -211,9 +220,10 @@ so that topic practice has unmastered skills to work on and spillover can fire.
     Answer key & Options carry only label and text; shuffling keeps exactly one key and moves it, leaves the stored question untouched, and keeps the order of options that refer to one another & The client cannot read the answer from the payload or from its position (\Cref{sec:revisions-key}) \\
     Mastery & Mastery unlocked after diagnostic; written to \texttt{user\_skill}; section state reports subject & The update path persists per-skill mastery and releases the diagnostic gate (FR4, FR7) \\
     Ordering & No ancestor below its descendant after the all-correct session; for the mixed learner, every ancestor at least as high as the answered skill right after each correct answer & \Cref{eq:pullup} behaves as specified. The global ordering after mixed answers is reported, not asserted (\Cref{sec:revisions-ordering}) \\
-    Mastery view & View unlocked; graph returns nodes and edges for the section; table rows carry subject & The visualisation contract holds (FR10) \\
+    Mastery view & View unlocked; graph returns nodes and edges for the section; table rows carry subject; the learner's progress summary reports the diagnosed section & The visualisation contract holds (FR10) \\
     Practice & Topic practice serves and accepts questions & Post-diagnostic flow works (FR8) \\
     Spillover & Fires on repeated wrong answers, reporting its triggering rule (rule A, repeated missing prerequisite) & The prerequisite-detection policy triggers on the intended evidence (FR9) \\
+    Authentication and access (24 checks, over HTTP) & Sign-up issues a token and stores only a salted scrypt hash; duplicate (409), short-password (400) and administrator-named (403) sign-ups refused; wrong or unknown credentials refused (401); accounts without a password refused (403); forged and expired tokens refused (401); learner routes require a token and refuse another learner's data and sessions (403); administrator routes refuse learners and a bare username header; repeated failures throttled (429) & Passwords, tokens, ownership guards and administrator gating hold (FR1, NFR8) \\
 \end{longtable}
 \endgroup
 
@@ -226,18 +236,26 @@ unresolved.
 \label{sec:live-check}
 
 The harness proves that each mechanism runs on synthetic data; it cannot show
-how the system behaves on the real question bank. A second check therefore
-drives the actual FastAPI application through its HTTP interface, using an
-in-process client, against the production database. The question, option, skill
-and topic tables are read live. The learner tables are held in memory, seeded
-from the real rows, so the run cannot alter any learner's data; a write to any
-live table would have been blocked and reported, and none was attempted. The
-script creates a learner and, in every one of the 51 sections, takes the
-diagnostic with mixed answers, then a topic-practice session that begins with
-deliberate wrong answers. It also retakes a section, seeds a diagnostic from a
-real learner's stored mastery, and calls every administrative endpoint, running
-the ontology editor against scratch copies of its source files.
-\Cref{tab:live-check} summarises the outcome.
+how the system behaves on the real question bank. A second check was therefore
+run on 28 September 2026. It drove the actual FastAPI application through its
+HTTP interface, using an in-process client, against the production database.
+The question, option, skill and topic tables were read live. The learner tables
+were held in memory, seeded from the real rows, so the run could not alter any
+learner's data; a write to any live table would have been blocked and reported,
+and none was attempted. The script created a learner and, in every one of the
+51 sections, took the diagnostic with mixed answers, then a topic-practice
+session that began with deliberate wrong answers. It also retook a section,
+seeded a diagnostic from a real learner's stored mastery, and called every
+administrative endpoint, running the ontology editor against scratch copies of
+its source files. \Cref{tab:live-check} summarises the outcome.
+
+Two facts about this check limit what can be done with its figures. The script
+and its output were not committed to the project repository, so the figures in
+this section, and those derived from the same run elsewhere in the chapter,
+are reported as measured and cannot be reproduced from the repository. And the
+run predates authentication (\Cref{sec:deviations-auth}): every route it called
+now requires a bearer token, so it could not be rerun unchanged against the
+current application.
 
 \begin{table}[htbp]
   \centering
@@ -309,7 +327,7 @@ comes from the harness and from the live check of \Cref{sec:live-check}.
   \endfoot
     \bottomrule
   \endlastfoot
-    FR1 & Met, reduced & Account creation and sign-in work, but without a password (\Cref{sec:deviations-auth}) \\
+    FR1 & Met & Password sign-up and sign-in with salted scrypt hashes and signed bearer tokens, verified by 24 checks in the harness; added after the live check (\Cref{sec:deviations-auth}) \\
     FR2 & Met & Catalogue endpoint serves ontology-derived courses, sections and topics; all 51 sections resolve to skills \\
     FR3 & Met & Diagnostic runs to completion in the harness and in all 51 sections live; eight sections end short of their advertised length (\Cref{sec:revisions-length}) \\
     FR4 & Met & Bloom-conditioned update implemented per \Cref{tab:bloom-params}; exercised on every answered question; some answers are scored at the target rather than the served level (\Cref{sec:revisions-attribution}) \\
@@ -320,8 +338,8 @@ comes from the harness and from the live check of \Cref{sec:live-check}.
     FR9 & Met & Spillover fired and reported its triggering rule in the harness, and 84 times live \\
     FR10 & Met & Mastery graph (nodes and edges for the section) and table both returned \\
     FR11 & Met & Retake endpoint resets section mastery and clears sessions \\
-    FR12 & Met, with defects & Mathematics renders through KaTeX, but 1{,}015 served questions (8.3\%) contain content the renderer cannot display correctly (\Cref{sec:revisions-render}) \\
-    FR13 & Largely met & 9{,}037 of the 10{,}128 specifications (89\%) hold a verified question; 41 skills have none (\Cref{fig:bank-coverage}) \\
+    FR12 & Met, with defects & Mathematics renders through KaTeX. On 28 September 1{,}015 served questions (8.3\%) contained content the renderer could not display correctly; the stored content has since been repaired, but the client-side defect that splits \verb|\n|-commands remains (\Cref{sec:revisions-render}) \\
+    FR13 & Largely met & The generator's output covers 9{,}535 of the 10{,}128 specifications (94\%); the database measured on 28 September held a question for 9{,}037 (89\%), with 41 skills having none (\Cref{fig:bank-coverage}) \\
     FR14 & Met & Interface strings available in English and Bangla \\
     FR15 & Met & Skill and edge creation, edits, deletion, cycle and duplicate rejection verified on scratch copies of the ontology source \\
     FR16 & Met & Statistics and both export formats verified against the live data \\
@@ -330,7 +348,7 @@ comes from the harness and from the live check of \Cref{sec:live-check}.
     NFR2 & \textbf{Partly met} & Median 12\,ms to submit an answer and 180\,ms to select a question, but 2\,s at the 95th percentile and up to 99\,s in thin Physics sections (\Cref{fig:latency}) \\
     NFR3 & Met & Fallback ladder exercised live; a missing item marks the skill tested and advances; no session stalled \\
     NFR4 & Met & Ontology compiled from source by script; generated files are not hand-edited \\
-    NFR5 & Met & Harness runs with no credentials and no network (29 checks) \\
+    NFR5 & Met & Harness runs with no credentials and no network (54 checks) \\
     NFR6 & Met & Entire system developed and run on CPU-only laptops \\
     NFR7 & Met & Bangla content with \LaTeX{} mathematics end to end \\
     NFR8 & Met & Credentials held in a git-ignored environment file, server-side only \\
@@ -345,16 +363,21 @@ below.
 
 \textbf{O6 (question bank) is largely met}, and what remains is worth
 quantifying rather than leaving as an adjective. The generation run against the
-adopted ontology has been carried out: 12{,}223 verified questions sit on the
-1{,}688 served skills, and 9{,}037 of the $1{,}688 \times 6 = 10{,}128$
-(skill, Bloom level) specifications --- 89\% --- hold at least one
-(\Cref{fig:bank-coverage}). The shortfall is concentrated. Physics covers 74\% of
-its specifications against 92\% for Chemistry and 96\% for Mathematics, and 41
-skills, 31 of them in Physics, have no question at all. A further 7{,}692
-questions in the database are keyed to 487 legacy skill identifiers and cannot
-be reached by the engine. Quality is now the larger gap than quantity: 8.3\% of
-served questions carry a rendering defect (\Cref{sec:revisions-render}), and 38\%
-of the distractor tags that spillover reads still name legacy skills.
+adopted ontology has been carried out, and its output holds 12{,}343 questions
+covering 9{,}535 of the $1{,}688 \times 6 = 10{,}128$ (skill, Bloom level)
+specifications --- 94\% --- with only 10 skills lacking a question. The database
+the evaluation measured on 28 September held less of that output: 12{,}223
+questions on the served skills, covering 9{,}037 specifications (89\%)
+(\Cref{fig:bank-coverage}). There the shortfall was concentrated: Physics
+covered 74\% of its specifications against 92\% for Chemistry and 96\% for
+Mathematics, and 41 skills, 31 of them in Physics, had no question at all. A
+further 7{,}692 questions in the database are keyed to 487 legacy skill
+identifiers and cannot be reached by the engine. Quality was the larger gap
+than quantity: 8.3\% of served questions carried a rendering defect at the time
+of measurement (\Cref{sec:revisions-render}). And 38\% of the distractor tags in
+the database named legacy skills; nearly all of those belong to the unreachable
+legacy questions, since in the generated bank only 9 of 31{,}813 tags name a
+skill outside the served graph.
 
 \textbf{O3 is met in implementation, with one qualification, and unvalidated in
 effect.} Pull-up behaves as specified after every correct answer, but the
@@ -394,7 +417,8 @@ makes no such claim. Specifically:
     prerequisite edges are explicitly awaiting review by a chemist and a
     physicist.
   \item \textbf{Question bank coverage is incomplete}: 89\% of specifications
-    overall, 74\% in Physics. The consequences only the live check can surface,
+    overall and 74\% in Physics in the database measured, against 94\% in the
+    generator's output. The consequences only the live check can surface,
     because the harness seeds synthetic items. Where the bank holds no item at
     the requested Bloom level, the nearby-level fallback
     ($[0,+1,-1,+2,-2,+3,-3]$) supplies whatever exists, so the cognitive
@@ -450,23 +474,38 @@ store or reconstructing session state from the durable mastery table on demand.
 \textbf{Decision.} Not revised, deliberately. The deployment target for this
 project is a single demonstration process where the failure mode is a lost
 session rather than lost mastery --- mastery itself \emph{is} persisted. The
+public deployment makes the failure more frequent, because its free tier puts
+the API to sleep when idle and every sleep discards in-progress sessions. The
 correct fix is recorded as production hardening rather than disguised.
 
-\subsection{Authentication is username-only}
+\subsection{Authentication deferred, then added (found, fixed)}
 \label{sec:deviations-auth}
 
-\textbf{Deviation.} A learner signs in with a username and no password; the
-client holds the resulting identity in browser storage. This does not meet the
-access-control expectations of \Cref{sec:standards}.
+\textbf{Deviation.} Until October 2026 a learner signed in with a username and
+no password, the client held the resulting identity in browser storage, and the
+administrator pages trusted a username sent in a request header. That did not
+meet the access-control expectations of \Cref{sec:standards}, and it was the
+state of the system during the live check of \Cref{sec:live-check}.
 
 \textbf{Analysis.} The system stores no data that is sensitive in itself beyond
-performance history, and the prototype's users are the team. Authentication was
-therefore deprioritised against the ontology work, which was on the critical
-path for every other subsystem.
+performance history, and while its only users were the team, authentication was
+deprioritised against the ontology work, which was on the critical path for
+every other subsystem. Public deployment made it a precondition.
 
-\textbf{Decision.} Not revised within the project. It is the first item of
-production hardening (\Cref{sec:future}), and is stated here rather than
-presented as a design choice, because it is not one --- it is an accepted debt.
+\textbf{Revision.} Authentication was added before deployment
+(\path{Backend/auth.py}). An account now requires a password of at least eight
+characters, stored only as a salted scrypt hash. Signing in returns a
+seven-day signed bearer token, which every learner, session and administrator
+endpoint requires. A learner can reach only their own data and the sessions they
+started. Administrator rights are re-checked on every request against a
+server-side allow-list, administrator names cannot self-register, and the old
+username header no longer grants anything. Repeated failed sign-ins are
+throttled. The harness verifies all of this with 24 checks
+(\Cref{tab:smoke}). \textbf{Remaining gaps:} there is no in-app password change,
+reset or account deletion (an administrator resets passwords with a
+command-line tool); a token cannot be revoked before it expires except by
+rotating the signing secret for everyone; and the throttle is held in the
+memory of one process.
 
 \subsection{Ontology adoption, and the coverage debt it exposes}
 \label{sec:deviations-adoption}
@@ -490,19 +529,22 @@ debt and is recorded as one.
 
 \textbf{Decision.} Adopt, then generate --- the order finally taken. The
 generation run against the enlarged specification space has since been carried
-out and has repaid most of the debt: 89\% of the specifications held a verified
-question as measured for the evaluation in \Cref{sec:live-check}
-(\Cref{fig:bank-coverage}), rising to 94.1\% (9{,}535 of 10{,}128 specifications,
-12{,}343 questions, only 10 of 1{,}688 skills still with none) as the generation
-run continued past that measurement --- the pipeline is designed to be resumable
-and was left running rather than stopped at the figure quoted for evaluation.
-Coverage figures elsewhere in this chapter are the evaluation snapshot and are
-not restated here. What remains is concentrated in Physics, and in 7{,}692
-legacy-keyed questions that the engine cannot reach; \Cref{sec:future} carries it.
+out and has repaid most of the debt, though not all of it reached the database.
+The generator's output, complete on 25 September, holds 12{,}343 questions
+covering 94.1\% of the specifications (9{,}535 of 10{,}128), with only 10 of the
+1{,}688 skills still lacking a question; 12{,}023 of those questions are marked
+fully verified. The database measured for the evaluation three days later held
+12{,}223 questions on served skills, covering 89\% (\Cref{fig:bank-coverage}).
+The difference lies between the output file and what was loaded, not in further
+generation, and loading the remainder is outstanding. Coverage figures
+elsewhere in this chapter are the database snapshot. What remains is that load,
+and the 7{,}692 legacy-keyed questions that the engine cannot reach;
+\Cref{sec:future} carries both.
 
 The subsections that follow record the deviations found by the full end-to-end
 check of \Cref{sec:live-check}. The first three were fixed during that check; the
-rest are open and are stated with the measurement that exposed them.
+rest were open at the time and are stated with the measurement that exposed
+them, and with their status in the current code.
 
 \subsection{Skill identifiers truncated at 1{,}000 rows (found, fixed)}
 \label{sec:revisions-rowcap}
@@ -541,8 +583,10 @@ Independently, the bank stores the key as option A or B in 76\% of questions
 option's label and text; the chosen option's explanation is returned with the
 result. Options are shuffled when a question is first served, the shuffled copy
 is what the session grades, and the key's position is therefore uniform. The 23
-questions whose options refer to one another by letter or position (``all of the
-above'') keep their order.
+questions in the bank measured whose options refer to one another by letter or
+position (``all of the above'') keep their order. One switch, intended for
+classroom demonstration and off in the deployed configuration, re-attaches the
+correctness flag to every option.
 
 \input{figures/fig_answer_position}
 
@@ -581,8 +625,9 @@ the item actually served.
 \label{sec:revisions-length}
 
 \textbf{Deviation.} A section's advertised diagnostic length is its skill count,
-capped at 30, but 41 skills have no question. Fourteen sections advertise more
-questions than they have skills to ask about; Tier 2 fills part of the gap, and
+bounded to between 5 and 30, but in the database measured 41 skills had no
+question, and the smallest section has only three skills. Fourteen sections
+advertised more questions than they had skills to ask about; Tier 2 fills part of the gap, and
 in the live check eight sections ended early (Kinematics after 16 of 19), leaving
 a completion screen that reads as if questions were skipped.
 \textbf{Status.} Open; the remedy is to size the diagnostic by the skills that
@@ -605,7 +650,7 @@ skill's rank relative to its descendants and a section's completion state are
 inferred from mastery values that pull-up can move for reasons unrelated to
 either --- a single completion record per learner and section would close both.
 
-\subsection{Rendering defects in generated content (found, open)}
+\subsection{Rendering defects in generated content (found, partly fixed)}
 \label{sec:revisions-render}
 
 \textbf{Deviation.} Replaying the client's own splitting logic and KaTeX over
@@ -614,8 +659,12 @@ that do not display correctly: 854 contain \LaTeX{} outside the mathematics
 delimiters, which appears as raw source; 238 have unbalanced delimiters; 202
 contain a command beginning with \verb|\n| that the newline normalisation splits;
 and 111 contain \LaTeX{} KaTeX cannot parse (a question may have more than one).
-\textbf{Status.} Open; the remedies are a repair pass at load time and a
-normalisation that leaves mathematics alone.
+\textbf{Status.} Partly fixed. On 30 September a repair pass rewrote 3{,}802
+fields in 1{,}343 stored questions and verified each update; the tool that did so
+was kept outside version control. The client-side normalisation that splits
+\verb|\n|-commands is unchanged, so newly loaded content can reintroduce that
+class of defect; the remaining remedy is a normalisation that leaves mathematics
+alone.
 
 \subsection{Ontology mirror in the database is stale (found, open)}
 \label{sec:revisions-mirror}

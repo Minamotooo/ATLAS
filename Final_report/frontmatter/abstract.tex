@@ -4,9 +4,10 @@
 \small
 \setlength{\parskip}{1.5mm}
 
-Every year a large cohort of Bangladeshi students prepares for the engineering
-university admission tests (BUET, KUET, RUET, CUET) by working through
-undifferentiated question banks. A student who repeatedly fails questions on
+Every year tens of thousands of Bangladeshi students prepare for the
+engineering university admission tests (BUET, KUET, RUET, CUET) --- about
+26{,}000 applied to BUET alone for 1{,}309 seats in 2024--25 --- by working
+through undifferentiated question banks. A student who repeatedly fails questions on
 integration by parts is rarely told that the actual gap is algebraic
 manipulation two levels below; coaching centres cannot diagnose at that
 granularity at scale, and existing digital platforms largely serve the same
@@ -32,23 +33,25 @@ learner's current estimated band.
 
 The system was built as a FastAPI backend, a React frontend rendering Bangla
 text with embedded \LaTeX{} mathematics, and a PostgreSQL (Supabase) store. A
-retrieval-augmented generation pipeline over six HSC textbooks (4{,}474 parsed
-question records) produces the question bank, with a two-model
+retrieval-augmented generation pipeline over six admission-test question banks
+(4{,}474 parsed question records) produces the question bank, with a two-model
 generate-then-verify design in which a second model blind-re-solves each
-generated item before it is accepted; it has produced 12{,}223 verified questions
-covering 89\% of the 10{,}128 (skill, Bloom level) specifications. The knowledge structure itself was the
+generated item and the item is rejected if its answer disagrees with the key.
+The run produced 12{,}343 questions covering 94\% of the 10{,}128 (skill, Bloom
+level) specifications; the evaluation was carried out on the 12{,}223 questions
+(89\% coverage) available at the time. The knowledge structure itself was the
 dominant engineering effort: an initial 430-skill ontology derived from a
 sample of the corpus proved too sparse to support the gating policy, and was
 rebuilt from the full corpus into 1{,}688 skills and 1{,}743 prerequisite edges
-covering all 183 syllabus topics, validated as an acyclic graph of depth 9 with
-no isolated skills.
+(1{,}683 after transitive reduction) covering all 183 syllabus topics, validated
+as an acyclic graph of depth 9 with no isolated skills.
 
-Verification is structural and functional rather than empirical: a 29-check
-credential-free harness exercises the diagnostic, mastery propagation and
-prerequisite spillover against an in-memory database stand-in and passes
-completely; a live end-to-end check drives every flow in all 51 sections against
-the production question bank; and the ontology passes an automated structural
-validator with zero errors. The live check also exposed defects that remain
+Verification is structural and functional rather than empirical: a 54-check
+credential-free harness exercises the diagnostic, mastery propagation,
+prerequisite spillover and the authentication and access-control guards against
+an in-memory database stand-in and passes completely; a live end-to-end check
+drove every flow in all 51 sections against the production question bank; and
+the ontology passes an automated structural validator with zero errors. The live check also exposed defects that remain
 open, among them that the ancestor ordering is not kept through wrong answers
 and that selection is slow where the bank is thin. The system has not yet been
 evaluated with human learners, and establishing that its mastery estimates

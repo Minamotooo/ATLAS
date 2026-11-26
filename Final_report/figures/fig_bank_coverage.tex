@@ -26,12 +26,16 @@
       \addplot[fill=vizBlue, draw=none] coordinates {(0,41) (1-5,325) (6-10,1048) (11-20,253) (21-50,21)};
     \end{axis}
   \end{tikzpicture}
-  \caption[Question-bank coverage of the served ontology]{The question bank against the served ontology. \emph{Top:} 9{,}037 of the
-    $1{,}688 \times 6 = 10{,}128$ generation specifications (89\%) hold at least one
-    verified question; Physics is the thin subject. \emph{Bottom:} a typical skill
+  \caption[Question-bank coverage of the served ontology]{The question bank in the database, against the served
+    ontology, as measured on 28 September 2026. \emph{Top:} 9{,}037 of the
+    $1{,}688 \times 6 = 10{,}128$ generation specifications (89\%) held at least one
+    question; Physics was the thin subject. \emph{Bottom:} a typical skill
     has six to ten questions spread over its Bloom levels, and 41 skills (31 of them
-    in Physics) have none, which is what shortens some diagnostics
+    in Physics) had none, which is what shortens some diagnostics
     (\Cref{sec:revisions-length}). A further 7{,}692 questions in the database are keyed to
-    487 legacy skill identifiers and are unreachable by the engine.}
+    487 legacy skill identifiers and are unreachable by the engine. The
+    generator's own output, complete on 25 September, covers more: 9{,}535
+    specifications (94\%), Physics at 96\%, and only 10 skills without a question
+    --- the database had not received all of it (\Cref{sec:deviations-adoption}).}
   \label{fig:bank-coverage}
 \end{figure}

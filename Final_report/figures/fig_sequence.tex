@@ -20,7 +20,7 @@
     % loop
     \draw[vizBlue, rounded corners=2pt] (-1.4,-3.0) rectangle (14.3,-10.3);
     \node[font=\scriptsize\bfseries, text=vizBlue, anchor=north east, fill=white] at (14.25,-3.05) {loop: until the section's length};
-    \draw[msg] (\xa,-3.7) -- node[above]{\texttt{GET /next}} (\xb,-3.7);
+    \draw[msg] (\xa,-3.7) -- node[above]{\texttt{start} (question 1), then \texttt{GET /next}} (\xb,-3.7);
     \draw[msg] (\xb,-4.2) -- node[above]{next skill (balanced volume), Bloom level} (\xc,-4.2);
     \draw[ret] (\xc,-4.6) -- (\xb,-4.6);
     \draw[msg] (\xb,-5.3) -- node[above, pos=0.75]{fallback ladder (usually one query)} (\xd,-5.3);
@@ -34,10 +34,15 @@
     \draw[msg] (\xb,-9.3) -- node[above, pos=0.75]{upsert \texttt{user\_skill}} (\xd,-9.3);
     \draw[msgHi] (\xb,-9.8) -- node[above]{correct?, explanation, 95\% alerts} (\xa,-9.8);
   \end{tikzpicture}
-  \caption[One diagnostic, request by request]{One diagnostic, request by request. Sessions live in the API process;
-    only mastery is persisted. The answer key never leaves the server before the
-    learner answers: options are shuffled when a question is first served, the
-    shuffled copy is kept as the session's current question, and the answer is
-    graded against the label the learner saw.}
+  \caption[One diagnostic, request by request]{One diagnostic, request by request. Every request carries the
+    learner's bearer token, and the API serves a session only to the learner who
+    started it. \texttt{POST /diagnostic/start} runs the first selection itself
+    and returns question 1; \texttt{GET /next} serves each later one. Sessions
+    live in the API process; only mastery is persisted. The answer key never
+    leaves the server before the learner answers: options are shuffled when a
+    question is first served (except where options refer to one another by
+    position), the shuffled copy is kept as the session's current question, and
+    the answer is graded against the label the learner saw. A demonstration
+    switch, off in the deployed configuration, can expose the key.}
   \label{fig:sequence}
 \end{figure}

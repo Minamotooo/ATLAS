@@ -1,0 +1,59 @@
+# Continuous integration for ATLAS.
+#
+# Runs on every push to main and on every pull request into it. Nothing here
+# needs a secret: the engine test runs against an in-memory stand-in for
+# Supabase, and the ontology validator reads only files in the repository.
+# Deployment is not done here -- Vercel (frontend) and Render (API) each build
+# from GitHub on their own; see DEPLOY.md.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Engine, auth and ontology checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          # Matches the production image (Backend/Dockerfile).
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: Backend/requirements.txt
+
+      - name: Install backend dependencies
+        # httpx is needed only by fastapi.testclient in the smoke test.
+        run: pip install -r Backend/requirements.txt httpx
+
+      - name: End-to-end engine and auth harness (no credentials)
+        working-directory: Backend
+        run: python smoke_test_engine.py
+
+      - name: Ontology structural validator
+        run: python Ontology/full_corpus_rebuild/_validate_ontology.py
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: Frontend
+        run: npm ci
+
+      - name: Production build
+        working-directory: Frontend
+        run: npm run build

@@ -6,14 +6,57 @@
 \label{sec:background}
 
 Admission to the engineering universities of Bangladesh --- BUET, KUET, RUET
-and CUET --- is decided by a single competitive examination taken after the
-Higher Secondary Certificate (HSC). The test covers Mathematics, Physics and
-Chemistry, and the ratio of candidates to available seats is severe enough that
-preparation is effectively a year-long full-time activity for those who attempt
-it. The dominant preparation method is volume: a student buys one or more
-question banks compiled from previous years' papers and works through them,
-usually alongside coaching-centre classes that move at a fixed pace through a
-fixed syllabus.
+and CUET --- is decided by competitive admission tests taken after the Higher
+Secondary Certificate (HSC) examination. Each university now sets its own test;
+KUET, RUET and CUET held a combined one until the 2023--24 session
+\cite{ds2024cluster}. Every test covers Mathematics, Physics and Chemistry.
+
+The scale is set out in \Cref{tab:admission-scale}. In 2026, 1{,}240{,}798
+candidates sat the HSC and equivalent examinations \cite{bss2026hsc}, and
+279{,}237 of those in the nine general education boards were registered in the
+science group, the stream from which engineering candidates come
+\cite{bss2026groups}. The engineering universities admit a few thousand of them.
+BUET alone received about 26{,}000 applications for its 1{,}309 seats in the
+2024--25 session, and 24{,}211 candidates sat its preliminary test --- about 18
+for every seat \cite{digibangla2025buet,fe2025buet}. The other three universities
+report between 11 and 23 candidates per seat. Because candidates apply to
+several universities, these counts overlap and cannot be added together. At
+these ratios, preparation is effectively a year-long full-time activity for
+those who attempt it.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Scale of engineering admission in Bangladesh (candidates per seat computed from the cited counts)}
+  \label{tab:admission-scale}
+  \small
+  \begin{tabular}{llrrr}
+    \toprule
+    University & Session & Candidates & Seats & Per seat \\
+    \midrule
+    BUET & 2024--25 & 24{,}211 sat preliminary test & 1{,}309 & 18.5 \\
+    KUET & 2024--25 & 24{,}527 applied & 1{,}065 & 23.0 \\
+    KUET & 2025--26 & 11{,}713 registered & 1{,}065 & 11.0 \\
+    RUET & 2025--26 & 18{,}277 applied & 1{,}235 & 14.8 \\
+    CUET & 2025--26 & 13{,}942 applied & 931 & 15.0 \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{1mm}
+  {\footnotesize Sources: BUET \cite{digibangla2025buet,fe2025buet}; KUET
+  \cite{dt2025kuet,bss2026kuet}; RUET \cite{fe2026ruet}; CUET
+  \cite{digibangla2026cuet}. For 2025--26 BUET shortlisted 10{,}351 candidates
+  on HSC results instead of holding a preliminary test \cite{pa2026buet}, so its
+  ratio is not comparable with the year before and is omitted.}
+\end{table}
+
+The dominant preparation method is volume: a student buys one or more question
+banks compiled from previous years' papers and works through them, usually
+alongside coaching-centre classes that move at a fixed pace through a fixed
+syllabus. Paid tutoring is the norm rather than the exception: in a 2023
+national survey of students in classes 5--9, more than three quarters used
+private tutors or coaching \cite{tbs2024campe}, and coaching and private tutors
+took a little over 29\% of household spending on education in the national
+education household survey of 2014 \cite{dt2018coaching}.
 
 This method has a structural weakness that has nothing to do with effort. When
 a student fails a question, the question bank tells them the correct answer; it
@@ -198,7 +241,7 @@ evaluates the delivered system against each.
 \subsection{Scope}
 
 \textbf{Included:} the three admission-test subjects; multiple-choice items
-with four options; a single-process web deployment sufficient for demonstration;
+with four options; a single-process API, deployed publicly on free hosting tiers for demonstration;
 Bangla content with \LaTeX{} mathematics; English and Bangla interface text; and
 an administrator view for curating the skill graph and for cohort-level mastery
 statistics with data export.
