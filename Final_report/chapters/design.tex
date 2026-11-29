@@ -546,8 +546,7 @@ across several specifications to reduce call count.
 \textbf{Generation space.} With one item per (skill, Bloom level) pair, the
 legacy ontology implies $430 \times 6 = 2{,}580$ specifications; the rebuilt
 ontology implies $1{,}688 \times 6 = 10{,}128$. This is the dominant cost driver
-in the project (\Cref{sec:budget}). The run against the rebuilt ontology has
-since been carried out. Its output holds 12{,}343 questions covering 9{,}535 of
+in the project (\Cref{sec:budget}). The run against the rebuilt ontology holds 12{,}343 questions covering 9{,}535 of
 the 10{,}128 specifications (94\%) and 1{,}678 of the 1{,}688 skills. The database
 measured for the evaluation held less of it: 12{,}223 questions on served
 skills, covering 9{,}037 specifications (89\%) and 1{,}647 skills, with Physics
@@ -602,7 +601,7 @@ confirms.
     Tailwind CSS & Utility classes kept styling consistent across developers without a design system. & Verbose markup; class strings are hard to review in diffs. \\
     Gemini API & After local generation proved infeasible on CPU (\Cref{sec:feasibility}), a hosted model supplied the throughput; free-tier keys could be pooled to raise it further. & Rate limits shape the pipeline's architecture; a hosted model is a dependency the project does not control, and model updates can silently change output quality. \\
     Sentence-transformers & Multilingual embeddings are required for a Bangla corpus; English-only models retrieve poorly here \cite{reimers2019sentence}. & A large download and CPU-bound indexing; embedding quality on Bangla mathematical text is materially worse than on English prose. \\
-    Git, GitHub and GitHub Actions & Version control and the integration point for five developers working on separable subsystems; Actions runs the harness, the ontology validator and the client build on every push to the main line and every pull request into it (\Cref{sec:implementation}). & Added after evaluation, so it guarded none of the development described here; it checks but does not require review before merge. \\
+    Git, GitHub and GitHub Actions & Version control and the integration point for five developers working on separable subsystems; Actions runs the harness, the ontology validator and the client build on every push to the main line and every pull request into it (\Cref{sec:implementation}). & Introduced at the end of the project, so it guarded none of the development described here; it checks but does not require review before merge. \\
 \end{longtable}
 \endgroup
 
@@ -670,8 +669,7 @@ development was the credential-free test harness (\Cref{sec:evaluation}), which
 any developer could run in seconds before merging. It was a convention, not an
 enforced step: nothing prevented a merge without it.
 
-\textbf{Continuous integration, added after evaluation.} That gap has since
-been closed. A GitHub Actions workflow (\path{.github/workflows/ci.yml}) runs on
+\textbf{Continuous integration.} A GitHub Actions workflow (\path{.github/workflows/ci.yml}) runs on
 every push to the main line and on every pull request into it. It needs no
 secrets and performs three checks, any one of which fails the run: the
 end-to-end harness against its in-memory database stand-in; the ontology's

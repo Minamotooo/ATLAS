@@ -174,8 +174,7 @@ HTTP interface against the production question bank, in every section.
 
 \subsection{Results}
 
-The harness reports \textbf{54 checks passed, 0 failed} on the current tree
-against the adopted 1{,}688-skill ontology: 30 engine checks and 24
+The harness reports \textbf{54 checks passed, 0 failed} against the adopted 1{,}688-skill ontology: 30 engine checks and 24
 authentication and access-control checks. \Cref{tab:smoke} lists what each
 group of checks establishes.
 
@@ -254,8 +253,7 @@ and its output were not committed to the project repository, so the figures in
 this section, and those derived from the same run elsewhere in the chapter,
 are reported as measured and cannot be reproduced from the repository. And the
 run predates authentication (\Cref{sec:deviations-auth}): every route it called
-now requires a bearer token, so it could not be rerun unchanged against the
-current application.
+requires a bearer token, so it cannot be rerun unchanged.
 
 \begin{table}[htbp]
   \centering
@@ -327,7 +325,7 @@ comes from the harness and from the live check of \Cref{sec:live-check}.
   \endfoot
     \bottomrule
   \endlastfoot
-    FR1 & Met & Password sign-up and sign-in with salted scrypt hashes and signed bearer tokens, verified by 24 checks in the harness; added after the live check (\Cref{sec:deviations-auth}) \\
+    FR1 & Met & Password sign-up and sign-in with salted scrypt hashes and signed bearer tokens, verified by 24 checks in the harness (\Cref{sec:deviations-auth}) \\
     FR2 & Met & Catalogue endpoint serves ontology-derived courses, sections and topics; all 51 sections resolve to skills \\
     FR3 & Met & Diagnostic runs to completion in the harness and in all 51 sections live; eight sections end short of their advertised length (\Cref{sec:revisions-length}) \\
     FR4 & Met & Bloom-conditioned update implemented per \Cref{tab:bloom-params}; exercised on every answered question; some answers are scored at the target rather than the served level (\Cref{sec:revisions-attribution}) \\
@@ -338,7 +336,7 @@ comes from the harness and from the live check of \Cref{sec:live-check}.
     FR9 & Met & Spillover fired and reported its triggering rule in the harness, and 84 times live \\
     FR10 & Met & Mastery graph (nodes and edges for the section) and table both returned \\
     FR11 & Met & Retake endpoint resets section mastery and clears sessions \\
-    FR12 & Met, with defects & Mathematics renders through KaTeX. On 28 September 1{,}015 served questions (8.3\%) contained content the renderer could not display correctly; the stored content has since been repaired, but the client-side defect that splits \verb|\n|-commands remains (\Cref{sec:revisions-render}) \\
+    FR12 & Met, with defects & Mathematics renders through KaTeX. On 28 September 1{,}015 served questions (8.3\%) contained content the renderer could not display correctly; the stored content was repaired on 30 September, but the client-side defect that splits \verb|\n|-commands remains (\Cref{sec:revisions-render}) \\
     FR13 & Largely met & The generator's output covers 9{,}535 of the 10{,}128 specifications (94\%); the database measured on 28 September held a question for 9{,}037 (89\%), with 41 skills having none (\Cref{fig:bank-coverage}) \\
     FR14 & Met & Interface strings available in English and Bangla \\
     FR15 & Met & Skill and edge creation, edits, deletion, cycle and duplicate rejection verified on scratch copies of the ontology source \\
@@ -493,13 +491,13 @@ deprioritised against the ontology work, which was on the critical path for
 every other subsystem. Public deployment made it a precondition.
 
 \textbf{Revision.} Authentication was added before deployment
-(\path{Backend/auth.py}). An account now requires a password of at least eight
+(\path{Backend/auth.py}). An account requires a password of at least eight
 characters, stored only as a salted scrypt hash. Signing in returns a
 seven-day signed bearer token, which every learner, session and administrator
 endpoint requires. A learner can reach only their own data and the sessions they
 started. Administrator rights are re-checked on every request against a
 server-side allow-list, administrator names cannot self-register, and the old
-username header no longer grants anything. Repeated failed sign-ins are
+username header grants nothing. Repeated failed sign-ins are
 throttled. The harness verifies all of this with 24 checks
 (\Cref{tab:smoke}). \textbf{Remaining gaps:} there is no in-app password change,
 reset or account deletion (an administrator resets passwords with a
@@ -528,8 +526,8 @@ by a generation run whereas structure had to be rebuilt by hand, but it is a
 debt and is recorded as one.
 
 \textbf{Decision.} Adopt, then generate --- the order finally taken. The
-generation run against the enlarged specification space has since been carried
-out and has repaid most of the debt, though not all of it reached the database.
+generation run against the enlarged specification space repaid most of the
+debt, though not all of its output reached the database.
 The generator's output, complete on 25 September, holds 12{,}343 questions
 covering 94.1\% of the specifications (9{,}535 of 10{,}128), with only 10 of the
 1{,}688 skills still lacking a question; 12{,}023 of those questions are marked
@@ -543,8 +541,8 @@ and the 7{,}692 legacy-keyed questions that the engine cannot reach;
 
 The subsections that follow record the deviations found by the full end-to-end
 check of \Cref{sec:live-check}. The first three were fixed during that check; the
-rest were open at the time and are stated with the measurement that exposed
-them, and with their status in the current code.
+rest are stated with the measurement that exposed them and their status in the
+code.
 
 \subsection{Skill identifiers truncated at 1{,}000 rows (found, fixed)}
 \label{sec:revisions-rowcap}

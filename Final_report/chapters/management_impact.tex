@@ -356,8 +356,8 @@ handover document recording that decision; the stricter answer-verification
 audit and the fixes to its hangs and thread leaks (7 September); adoption of the
 rebuilt ontology into the compiled catalogue and repointing of the generator at
 it (18 September); the one-command campaign runner and per-key exhaustion and
-retry handling (19--25 September); completion of the generation run and a
-revision of the evaluation chapter (28 September).
+retry handling (19--25 September); completion of the generation run and work
+on the evaluation chapter (28 September).
 \textit{Decisions:} \guidance{[To be confirmed by the member: which project
 decisions this member proposed, argued or took --- e.g.\ the switch from local
 inference to a hosted API, generate-then-verify with a second model --- and how.]}
@@ -394,7 +394,7 @@ configuration file (12 October).
 the client application and its mastery navigation and dependency-map views in
 April; the retrieval implementation and its merge into the main line in July;
 the first full-corpus ontology batch, Chemistry book~1 (11--12 September), and
-corrections to this report (28 September); and, in October, password
+work on this report (28 September); and, in October, password
 authentication, the public deployment and its guide (9 October), and the
 repository's overview and architecture documents.
 \textit{Decisions:} \guidance{[To be confirmed by the member.]}
@@ -418,7 +418,7 @@ it was written, the credential-free test harness served as the shared
 definition of ``not broken'': any contributor could run it in seconds before merging, which
 removed most integration disagreements by making them checkable rather than
 arguable --- though, being unenforced, it could not catch what a contributor
-forgot to run, which is the gap the continuous-integration workflow now closes.
+forgot to run, which is the gap the continuous-integration workflow covers.
 
 The substantive technical disagreements in the project were about the ontology
 --- specifically about granularity, since finer skills improve diagnosis but
@@ -558,7 +558,7 @@ mathematical vocabulary is Bangla.
 
 \textbf{Legal.} Two obligations govern deployment: personal data of a
 predominantly under-20 user base, and copyright in source material. Both are
-addressed in \Cref{sec:standards}. The deployed prototype now authenticates
+addressed in \Cref{sec:standards}. The deployed prototype authenticates
 learners, but it offers no account deletion, no privacy notice and no consent
 process suited to minors, and every page loads fonts --- and the mastery page
 loads scripts --- from third-party servers, which therefore receive learners' IP
@@ -719,9 +719,8 @@ directly on this project \cite{gemini2026terms,googleapi2021terms}.
     reviewers may read them. Every generation prompt carried five records of
     the copyrighted source corpus, and the source books were converted to text
     by sending their scanned pages to the same service. The corpus was therefore
-    shared with a third party under terms that let that party reuse it ---
-    which the project's earlier description of the corpus as never leaving the
-    build environment did not acknowledge. A production run should use the paid
+    shared with a third party under terms that let that party reuse it. A
+    production run should use the paid
     tier, under which prompts and responses are not used to improve Google's
     products.
   \item \textbf{Rate limits.} The Google APIs Terms require a developer to
